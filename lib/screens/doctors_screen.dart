@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'profile_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
@@ -12,6 +13,7 @@ class DoctorsScreen extends StatefulWidget {
 class _DoctorsScreenState extends State<DoctorsScreen> {
   int _selectedCategory = 0;
   int _selectedTab = 1;
+
 
   final _categories = ['Cardiology', 'Neurology', 'Oncology', 'Pediatrics'];
 
@@ -71,7 +73,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: CustomScrollView(
+              child: _selectedTab == 3
+                  ? const ProfileScreen()
+                  : CustomScrollView(
                 slivers: [
                   SliverToBoxAdapter(
                     child: Padding(

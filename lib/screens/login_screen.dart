@@ -1,5 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../core/network/api_client.dart';
+import '../core/services/auth_service.dart';
+import 'email_screen.dart';
 import 'otp_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
@@ -13,6 +16,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
+  bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -94,15 +99,24 @@ class _LoginScreenState extends State<LoginScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: () {
+                  onPressed: _loading ? null : () async {
                     final phone = _phoneController.text.trim();
                     if (phone.isEmpty) return;
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => OtpScreen(phoneNumber: phone),
-                      ),
-                    );
+                    setState(() { _loading = true; _error = null; });
+                    try {
+                      await AuthService.instance.sendOtp(phone);
+                      if (!mounted) return;
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => OtpScreen(phoneNumber: phone),
+                        ),
+                      );
+                    } on ApiException catch (e) {
+                      setState(() => _error = e.message);
+                    } finally {
+                      if (mounted) setState(() => _loading = false);
+                    }
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brand,
@@ -110,23 +124,22 @@ class _LoginScreenState extends State<LoginScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Get OTP',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                  child: _loading
+                      ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Text(
+                          'Get OTP',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
-                      SizedBox(width: 8),
-                      Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-                    ],
-                  ),
                 ),
               ),
+              if (_error != null) ...[                
+                const SizedBox(height: 8),
+                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+              ],
               const SizedBox(height: 24),
               Row(
                 children: [
@@ -146,7 +159,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 width: double.infinity,
                 height: 52,
                 child: OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const EmailScreen()),
+                  ),
                   icon: const Icon(Icons.account_circle_outlined,
                       color: Color(0xFF6B7280)),
                   label: const Text(
@@ -216,6 +232,7 @@ class _CountryCodePicker extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: const Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text('IN +91',
               style: TextStyle(fontSize: 14, color: Color(0xFF374151))),

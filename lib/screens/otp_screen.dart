@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'doctors_screen.dart';
+import '../core/network/api_client.dart';
+import '../core/services/auth_service.dart';
+import 'complete_profile_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
 class OtpScreen extends StatefulWidget {
   final String phoneNumber;
-  const OtpScreen({super.key, required this.phoneNumber});
+  final bool isEmail;
+  const OtpScreen({super.key, required this.phoneNumber, this.isEmail = false});
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -20,6 +23,8 @@ class _OtpScreenState extends State<OtpScreen> {
 
   int _secondsLeft = 42;
   Timer? _timer;
+  bool _loading = false;
+  String? _error;
 
   @override
   void initState() {
@@ -40,9 +45,14 @@ class _OtpScreenState extends State<OtpScreen> {
     });
   }
 
-  void _resendOtp() {
-    setState(() => _secondsLeft = 42);
+  Future<void> _resendOtp() async {
+    setState(() { _secondsLeft = 42; _error = null; });
     _startTimer();
+    try {
+      await AuthService.instance.sendOtp(widget.phoneNumber);
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    }
   }
 
   @override
@@ -113,11 +123,17 @@ class _OtpScreenState extends State<OtpScreen> {
                   children: [
                     const TextSpan(text: 'We sent a secure code to '),
                     TextSpan(
-                      text: '+91 ${widget.phoneNumber} ',
+                      text: widget.isEmail
+                          ? widget.phoneNumber
+                          : '+91 ${widget.phoneNumber} ',
                       style: const TextStyle(
                           color: _brand, fontWeight: FontWeight.w600),
                     ),
-                    const TextSpan(text: '\nCheck your messages app.'),
+                    TextSpan(
+                      text: widget.isEmail
+                          ? '\nCheck your inbox.'
+                          : '\nCheck your messages app.',
+                    ),
                   ],
                 ),
               ),
@@ -218,13 +234,23 @@ class _OtpScreenState extends State<OtpScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: _isComplete
-                      ? () => Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const DoctorsScreen(),
-                            ),
-                          )
+                  onPressed: _isComplete && !_loading
+                      ? () async {
+                          setState(() { _loading = true; _error = null; });
+                          try {
+                            final otp = _controllers.map((c) => c.text).join();
+                            await AuthService.instance.verifyOtp(otp);
+                            if (!mounted) return;
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(builder: (_) => const CompleteProfileScreen()),
+                            );
+                          } on ApiException catch (e) {
+                            setState(() => _error = e.message);
+                          } finally {
+                            if (mounted) setState(() => _loading = false);
+                          }
+                        }
                       : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brand,
@@ -233,24 +259,18 @@ class _OtpScreenState extends State<OtpScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.check_circle_outline,
-                          color: Colors.white, size: 18),
-                      SizedBox(width: 8),
-                      Text(
-                        'Verify & Continue',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                  child: _loading
+                      ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Text(
+                          'Verify & Continue',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
+              if (_error != null) ...[                
+                const SizedBox(height: 8),
+                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13), textAlign: TextAlign.center),
+              ],
               const SizedBox(height: 16),
             ],
           ),
