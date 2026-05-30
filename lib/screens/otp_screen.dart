@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'doctors_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
@@ -217,7 +218,14 @@ class _OtpScreenState extends State<OtpScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: _isComplete ? () {} : null,
+                  onPressed: _isComplete
+                      ? () => Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const DoctorsScreen(),
+                            ),
+                          )
+                      : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brand,
                     disabledBackgroundColor: const Color(0xFFD1D5DB),
