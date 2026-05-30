@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'otp_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
@@ -93,7 +94,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    final phone = _phoneController.text.trim();
+                    if (phone.isEmpty) return;
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OtpScreen(phoneNumber: phone),
+                      ),
+                    );
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brand,
                     shape: RoundedRectangleBorder(
