@@ -31,9 +31,16 @@ class ApiClient {
   }
 
   Map<String, dynamic> _parse(http.Response res) {
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode >= 200 && res.statusCode < 300) return data;
-    throw ApiException(res.statusCode, data['message'] ?? 'Unknown error');
+    try {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode >= 200 && res.statusCode < 300) return data;
+      final msg = data['message'] ?? data['error'] ?? data['detail'] ?? res.body;
+      throw ApiException(res.statusCode, msg.toString());
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(res.statusCode, 'HTTP ${res.statusCode}: ${res.body}');
+    }
   }
 }
 

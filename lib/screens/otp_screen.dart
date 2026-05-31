@@ -52,6 +52,8 @@ class _OtpScreenState extends State<OtpScreen> {
       await AuthService.instance.sendOtp(widget.phoneNumber);
     } on ApiException catch (e) {
       setState(() => _error = e.message);
+    } catch (e) {
+      setState(() => _error = e.toString());
     }
   }
 
@@ -247,6 +249,8 @@ class _OtpScreenState extends State<OtpScreen> {
                             );
                           } on ApiException catch (e) {
                             setState(() => _error = e.message);
+                          } catch (e) {
+                            setState(() => _error = e.toString());
                           } finally {
                             if (mounted) setState(() => _loading = false);
                           }
