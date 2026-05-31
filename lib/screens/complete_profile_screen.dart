@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
-import 'doctors_screen.dart';
+import 'dashboard_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
@@ -60,7 +60,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const DoctorsScreen()),
+        MaterialPageRoute(builder: (_) => DashboardScreen(userName: _nameController.text.trim())),
       );
     } on ApiException catch (e) {
       setState(() => _error = e.message);
