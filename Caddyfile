@@ -1,0 +1,26 @@
+:8080 {
+	root * /srv
+	encode gzip
+
+	# Health check endpoint
+	respond /health 200
+
+	# SPA routing — unknown paths fall back to index.html
+	try_files {path} /index.html
+	file_server
+
+	# Security headers on all responses
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	# Long-lived cache for Flutter's content-hashed build artifacts
+	@static path *.js *.css *.wasm *.png *.jpg *.jpeg *.gif *.svg *.ico *.ttf *.woff *.woff2
+	header @static Cache-Control "public, max-age=31536000, immutable"
+
+	# No caching for the HTML entry point
+	@html path *.html
+	header @html Cache-Control "no-store"
+}

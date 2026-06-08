@@ -1,0 +1,35 @@
+# Git
+.git
+.gitignore
+
+# Build outputs
+build/
+/coverage/
+
+# Platform-specific (only web build is used in Docker)
+android/
+ios/
+macos/
+linux/
+windows/
+
+# Dart/Flutter tooling
+.dart_tool/
+.pub-cache/
+.pub/
+.flutter-plugins-dependencies
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Secrets — never bake into image layers; injected via build-arg
+.env
+
+# Docs / CI config (not needed inside image)
+*.md
+.github/
+
+# nginx.conf is no longer used — Caddyfile is used instead
+nginx.conf
