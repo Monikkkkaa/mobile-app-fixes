@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'screens/login_screen.dart';
+import 'screens/invitation_screen.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: '.env');
@@ -15,7 +15,7 @@ class MyApp extends StatelessWidget {
     return const MaterialApp(
       title: 'Hundred Plus',
       debugShowCheckedModeBanner: false,
-      home: LoginScreen(),
+      home: InvitationScreen(),
     );
   }
 }
