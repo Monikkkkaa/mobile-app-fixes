@@ -1,3 +1,4 @@
+import '../config/app_config.dart';
 import '../network/api_client.dart';
 
 class AuthService {
@@ -9,6 +10,7 @@ class AuthService {
   String? _supertokensUserId;
 
   Future<void> sendOtp(String mobile) async {
+    if (AppConfig.mockMode) { await _mockDelay(); return; }
     final res = await ApiClient.instance.post(
       '/api/v1/auth/signup/otp-send',
       {'identifier': mobile, 'identifier_type': 'mobile'},
@@ -18,6 +20,7 @@ class AuthService {
   }
 
   Future<void> sendEmailOtp(String email) async {
+    if (AppConfig.mockMode) { await _mockDelay(); return; }
     final res = await ApiClient.instance.post(
       '/api/v1/auth/signup/otp-send',
       {'identifier': email, 'identifier_type': 'email'},
@@ -27,6 +30,7 @@ class AuthService {
   }
 
   Future<void> verifyOtp(String otp) async {
+    if (AppConfig.mockMode) { await _mockDelay(); return; }
     final res = await ApiClient.instance.post(
       '/api/v1/auth/signup/otp-verify',
       {
@@ -43,6 +47,7 @@ class AuthService {
     required String password,
     String roleId = '',
   }) async {
+    if (AppConfig.mockMode) { await _mockDelay(); return {}; }
     return ApiClient.instance.post(
       '/api/v1/auth/signup/complete',
       {
@@ -53,4 +58,6 @@ class AuthService {
       },
     );
   }
+
+  Future<void> _mockDelay() => Future.delayed(const Duration(milliseconds: 800));
 }
