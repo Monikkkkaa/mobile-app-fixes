@@ -30,6 +30,16 @@ class ApiClient {
     return _parse(res);
   }
 
+  Future<Map<String, dynamic>> put(String path, Map<String, dynamic> body,
+      {String? token}) async {
+    final res = await _client.put(
+      _uri(path),
+      headers: _headers(token: token),
+      body: jsonEncode(body),
+    );
+    return _parse(res);
+  }
+
   Map<String, dynamic> _parse(http.Response res) {
     try {
       final data = jsonDecode(res.body) as Map<String, dynamic>;

@@ -5,7 +5,16 @@ const _brand = Color(0xFF4B1FBF);
 const _arcColor = Color(0xFF5A2FCC);
 
 class InvitationScreen extends StatelessWidget {
-  const InvitationScreen({super.key});
+  final String inviterName;
+  final String inviterInitials;
+  final String familyName;
+
+  const InvitationScreen({
+    super.key,
+    this.inviterName = 'Amit Patel',
+    this.inviterInitials = 'AP',
+    this.familyName = 'Sharma',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +53,9 @@ class InvitationScreen extends StatelessWidget {
                       CircleAvatar(
                         radius: 26,
                         backgroundColor: const Color(0xFFE8D5F5),
-                        child: const Text(
-                          'AP',
-                          style: TextStyle(
+                        child: Text(
+                          inviterInitials,
+                          style: const TextStyle(
                             color: _brand,
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
@@ -57,9 +66,9 @@ class InvitationScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Amit Patel',
-                            style: TextStyle(
+                          Text(
+                            inviterName,
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
@@ -77,9 +86,9 @@ class InvitationScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'The Sharma Family\nhealth plan.',
-                    style: TextStyle(
+                  Text(
+                    'The $familyName Family\nhealth plan.',
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 34,
                       fontWeight: FontWeight.w800,

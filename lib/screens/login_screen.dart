@@ -184,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => OtpScreen(phoneNumber: phone),
+                                builder: (_) => OtpScreen(phoneNumber: phone, fromInvite: true),
                               ),
                             );
                           } on ApiException catch (e) {

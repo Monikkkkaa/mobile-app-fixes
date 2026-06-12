@@ -2,13 +2,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
+import 'dashboard_screen.dart';
 import 'verified_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 
 class OtpScreen extends StatefulWidget {
   final String phoneNumber;
-  const OtpScreen({super.key, required this.phoneNumber});
+  final bool isEmail;
+  final bool fromInvite;
+  const OtpScreen({super.key, required this.phoneNumber, this.isEmail = false, this.fromInvite = false});
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -206,7 +209,11 @@ class _OtpScreenState extends State<OtpScreen> {
                             if (!mounted) return;
                             Navigator.pushReplacement(
                               context,
-                              MaterialPageRoute(builder: (_) => const VerifiedScreen()),
+                              MaterialPageRoute(
+                                builder: (_) => widget.fromInvite
+                                    ? VerifiedScreen(name: AuthService.instance.userName)
+                                    : DashboardScreen(userName: AuthService.instance.userName),
+                              ),
                             );
                           } on ApiException catch (e) {
                             setState(() => _error = e.message);

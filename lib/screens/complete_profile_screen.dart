@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../core/network/api_client.dart';
+import '../core/services/auth_service.dart';
 import 'welcome_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
@@ -13,6 +15,8 @@ class CompleteProfileScreen extends StatefulWidget {
 class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _emailController = TextEditingController(text: 'sunita.s@gmail.com');
   final _allergiesController = TextEditingController();
+  bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -141,6 +145,11 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 ),
               ),
             ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+              ),
             // Confirm button
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
@@ -148,23 +157,48 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-                  ),
+                  onPressed: _loading
+                      ? null
+                      : () async {
+                          setState(() { _loading = true; _error = null; });
+                          try {
+                            final fields = <String, dynamic>{};
+                            if (_emailController.text.trim().isNotEmpty) {
+                              fields['email'] = _emailController.text.trim();
+                            }
+                            await AuthService.instance.updateProfile(fields);
+                            if (!mounted) return;
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => WelcomeScreen(
+                                  userName: AuthService.instance.userName,
+                                ),
+                              ),
+                            );
+                          } on ApiException catch (e) {
+                            setState(() => _error = e.message);
+                          } catch (e) {
+                            setState(() => _error = e.toString());
+                          } finally {
+                            if (mounted) setState(() => _loading = false);
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brand,
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('Confirm & finish', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
-                      SizedBox(width: 8),
-                      Icon(Icons.check, color: Colors.white, size: 20),
-                    ],
-                  ),
+                  child: _loading
+                      ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('Confirm & finish', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                            SizedBox(width: 8),
+                            Icon(Icons.check, color: Colors.white, size: 20),
+                          ],
+                        ),
                 ),
               ),
             ),

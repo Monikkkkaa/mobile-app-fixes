@@ -5,7 +5,8 @@ const _brand = Color(0xFF4B1FBF);
 const _arcColor = Color(0xFF5A2FCC);
 
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+  final String userName;
+  const WelcomeScreen({super.key, this.userName = 'Sunita'});
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +144,7 @@ class WelcomeScreen extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: () => Navigator.pushReplacement(
                         context,
-                        MaterialPageRoute(builder: (_) => const DashboardScreen(userName: 'Sunita')),
+                        MaterialPageRoute(builder: (_) => DashboardScreen(userName: userName)),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
