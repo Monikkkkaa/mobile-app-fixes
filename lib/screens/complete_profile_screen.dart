@@ -13,16 +13,151 @@ class CompleteProfileScreen extends StatefulWidget {
 }
 
 class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
-  final _emailController = TextEditingController(text: 'sunita.s@gmail.com');
+  final _emailController = TextEditingController();
   final _allergiesController = TextEditingController();
   bool _loading = false;
+  bool _fetching = true;
+  bool _showAllDetails = false;
   String? _error;
+  Map<String, dynamic>? _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _allergiesController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() {
+      _fetching = true;
+      _error = null;
+    });
+    try {
+      final profile = await AuthService.instance.getProfile();
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        final email = profile['email']?.toString() ?? '';
+        if (email.isNotEmpty) _emailController.text = email;
+        _fetching = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _fetching = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _fetching = false;
+      });
+    }
+  }
+
+  String _displayName(Map<String, dynamic> profile) {
+    final fullName = profile['full_name']?.toString().trim() ?? '';
+    if (fullName.isNotEmpty) return fullName;
+    final f = profile['f_name']?.toString() ?? '';
+    final l = profile['l_name']?.toString() ?? '';
+    return '$f $l'.trim();
+  }
+
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  String _formatDob(String? dob) {
+    if (dob == null || dob.isEmpty) return '—';
+    try {
+      final date = DateTime.parse(dob);
+      return '${date.day} ${_months[date.month - 1]} ${date.year}';
+    } catch (_) {
+      return dob;
+    }
+  }
+
+  String _formatValue(dynamic value) {
+    if (value == null) return '—';
+    if (value is List) {
+      if (value.isEmpty) return '—';
+      return value.map((e) => e.toString()).join(', ');
+    }
+    final text = value.toString().trim();
+    return text.isEmpty ? '—' : text;
+  }
+
+  String _formatDateTime(String? value) {
+    if (value == null || value.isEmpty) return '—';
+    try {
+      final date = DateTime.parse(value);
+      final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+      final minute = date.minute.toString().padLeft(2, '0');
+      final period = date.hour >= 12 ? 'PM' : 'AM';
+      return '${date.day} ${_months[date.month - 1]} ${date.year}, $hour:$minute $period';
+    } catch (_) {
+      return value;
+    }
+  }
+
+  String _formatLabel(String key) {
+    return key
+        .split('_')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
+  List<MapEntry<String, String>> _allProfileFields(Map<String, dynamic> profile) {
+    const orderedKeys = [
+      'id',
+      'f_name',
+      'l_name',
+      'full_name',
+      'email',
+      'mobile',
+      'alternate_mobile',
+      'dob',
+      'gender',
+      'marital_status',
+      'nationality',
+      'blood_group',
+      'aadhaar',
+      'occupation',
+      'preferred_language',
+      'communication_method',
+      'address',
+      'profile_photo',
+      'roles',
+      'invitation_status',
+      'status',
+      'children_count',
+      'parent_user_id',
+      'create_by',
+      'created_at',
+      'children',
+    ];
+
+    final entries = <MapEntry<String, String>>[];
+    for (final key in orderedKeys) {
+      if (!profile.containsKey(key)) continue;
+      final value = profile[key];
+      final display = key == 'dob'
+          ? _formatDob(value?.toString())
+          : key == 'created_at'
+              ? _formatDateTime(value?.toString())
+              : _formatValue(value);
+      entries.add(MapEntry(_formatLabel(key), display));
+    }
+    return entries;
   }
 
   @override
@@ -32,7 +167,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Top bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               child: Row(
@@ -52,7 +186,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 ],
               ),
             ),
-            // Progress bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Row(
@@ -65,145 +198,326 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
             ),
             const SizedBox(height: 20),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Review your profile',
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Your Care Manager pre-filled these. Edit anything that needs correcting, then confirm.',
-                      style: TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.5),
-                    ),
-                    const SizedBox(height: 16),
-                    // Pre-filled badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDE9FA),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.auto_awesome, size: 14, color: _brand),
-                          SizedBox(width: 6),
-                          Text(
-                            'Pre-filled by Amit Patel',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _brand),
+              child: _fetching
+                  ? const Center(child: CircularProgressIndicator(color: _brand))
+                  : _profile == null
+                      ? _errorView()
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Review your profile',
+                                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Your Care Manager pre-filled these. Edit anything that needs correcting, then confirm.',
+                                style: TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.5),
+                              ),
+                              const SizedBox(height: 16),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEDE9FA),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.auto_awesome, size: 14, color: _brand),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'Pre-filled by Care Manager',
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _brand),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              _profileHeader(_profile!),
+                              const SizedBox(height: 16),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Column(
+                                  children: [
+                                    _ProfileRow(
+                                      icon: Icons.person_outline,
+                                      label: 'Full name',
+                                      value: _displayName(_profile!),
+                                    ),
+                                    _divider(),
+                                    _ProfileRow(
+                                      icon: Icons.calendar_today_outlined,
+                                      label: 'Date of birth',
+                                      value: _formatDob(_profile!['dob']?.toString()),
+                                    ),
+                                    _divider(),
+                                    _ProfileRow(
+                                      icon: Icons.person_outline,
+                                      label: 'Gender',
+                                      value: _formatValue(_profile!['gender']),
+                                    ),
+                                    _divider(),
+                                    _ProfileRow(
+                                      icon: Icons.water_drop_outlined,
+                                      label: 'Blood group',
+                                      value: _formatValue(_profile!['blood_group']),
+                                    ),
+                                    _divider(),
+                                    _ProfileRow(
+                                      icon: Icons.favorite_outline,
+                                      label: 'Marital status',
+                                      value: _formatValue(_profile!['marital_status']),
+                                    ),
+                                    _divider(),
+                                    _ProfileRow(
+                                      icon: Icons.phone_outlined,
+                                      label: 'Mobile',
+                                      value: _formatValue(_profile!['mobile']),
+                                    ),
+                                    _divider(),
+                                    _ProfileRow(
+                                      icon: Icons.email_outlined,
+                                      label: 'Email',
+                                      value: _formatValue(_profile!['email']),
+                                    ),
+                                    _divider(),
+                                    _ProfileRow(
+                                      icon: Icons.location_on_outlined,
+                                      label: 'Address',
+                                      value: _formatValue(_profile!['address']),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              _allDetailsSection(_profile!),
+                              const SizedBox(height: 24),
+                              const Text(
+                                'Add your details',
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A2E)),
+                              ),
+                              const SizedBox(height: 12),
+                              const Text('Email (optional)', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                              const SizedBox(height: 8),
+                              _inputField(
+                                controller: _emailController,
+                                hint: 'your@email.com',
+                                icon: Icons.mail_outline,
+                              ),
+                              const SizedBox(height: 16),
+                              const Text('Known allergies (optional)', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                              const SizedBox(height: 8),
+                              _inputField(
+                                controller: _allergiesController,
+                                hint: 'e.g. Penicillin, Pollen',
+                                icon: Icons.warning_amber_outlined,
+                              ),
+                              const SizedBox(height: 24),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Read-only fields card
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        children: [
-                          _ProfileRow(icon: Icons.person_outline, label: 'Full name', value: 'Sunita Sharma'),
-                          _divider(),
-                          _ProfileRow(icon: Icons.calendar_today_outlined, label: 'Date of birth', value: '22 Sep 1975'),
-                          _divider(),
-                          _ProfileRow(icon: Icons.person_outline, label: 'Gender', value: 'Female'),
-                          _divider(),
-                          _ProfileRow(icon: Icons.water_drop_outlined, label: 'Blood group', value: 'B+'),
-                          _divider(),
-                          _ProfileRow(icon: Icons.flag_outlined, label: 'Relationship', value: 'Spouse · under Rajesh Sharma'),
-                          _divider(),
-                          _ProfileRow(icon: Icons.phone_outlined, label: 'Mobile', value: '+91 98765 43211'),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    const Text('Add your details', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A2E))),
-                    const SizedBox(height: 12),
-                    const Text('Email (optional)', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
-                    const SizedBox(height: 8),
-                    _inputField(
-                      controller: _emailController,
-                      hint: 'your@email.com',
-                      icon: Icons.mail_outline,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('Known allergies (optional)', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
-                    const SizedBox(height: 8),
-                    _inputField(
-                      controller: _allergiesController,
-                      hint: 'e.g. Penicillin, Pollen',
-                      icon: Icons.warning_amber_outlined,
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
+                        ),
             ),
-            if (_error != null)
+            if (_error != null && _profile != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
               ),
-            // Confirm button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: _loading
-                      ? null
-                      : () async {
-                          setState(() { _loading = true; _error = null; });
-                          try {
-                            final fields = <String, dynamic>{};
-                            if (_emailController.text.trim().isNotEmpty) {
-                              fields['email'] = _emailController.text.trim();
-                            }
-                            await AuthService.instance.updateProfile(fields);
-                            if (!mounted) return;
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => WelcomeScreen(
-                                  userName: AuthService.instance.userName,
+            if (_profile != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: _loading
+                        ? null
+                        : () async {
+                            setState(() {
+                              _loading = true;
+                              _error = null;
+                            });
+                            try {
+                              final fields = <String, dynamic>{};
+                              if (_emailController.text.trim().isNotEmpty) {
+                                fields['email'] = _emailController.text.trim();
+                              }
+                              await AuthService.instance.updateProfile(fields);
+                              if (!mounted) return;
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => WelcomeScreen(
+                                    userName: AuthService.instance.userName,
+                                  ),
                                 ),
-                              ),
-                            );
-                          } on ApiException catch (e) {
-                            setState(() => _error = e.message);
-                          } catch (e) {
-                            setState(() => _error = e.toString());
-                          } finally {
-                            if (mounted) setState(() => _loading = false);
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _brand,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              );
+                            } on ApiException catch (e) {
+                              setState(() => _error = e.message);
+                            } catch (e) {
+                              setState(() => _error = e.toString());
+                            } finally {
+                              if (mounted) setState(() => _loading = false);
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _brand,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: _loading
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text('Confirm & finish', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                              SizedBox(width: 8),
+                              Icon(Icons.check, color: Colors.white, size: 20),
+                            ],
+                          ),
                   ),
-                  child: _loading
-                      ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text('Confirm & finish', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
-                            SizedBox(width: 8),
-                            Icon(Icons.check, color: Colors.white, size: 20),
-                          ],
-                        ),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _errorView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 40),
+            const SizedBox(height: 12),
+            Text(
+              _error ?? 'Failed to load profile',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadProfile,
+              style: ElevatedButton.styleFrom(backgroundColor: _brand),
+              child: const Text('Retry', style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _profileHeader(Map<String, dynamic> profile) {
+    final photoUrl = AuthService.instance.profilePhotoUrl(profile);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: photoUrl != null
+                ? Image.network(
+                    photoUrl,
+                    width: 64,
+                    height: 64,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _avatarPlaceholder(),
+                  )
+                : _avatarPlaceholder(),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _displayName(profile),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatValue(profile['status']),
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _avatarPlaceholder() {
+    return Container(
+      width: 64,
+      height: 64,
+      color: const Color(0xFFEDE9FA),
+      child: const Icon(Icons.person, color: _brand, size: 32),
+    );
+  }
+
+  Widget _allDetailsSection(Map<String, dynamic> profile) {
+    final fields = _allProfileFields(profile);
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => setState(() => _showAllDetails = !_showAllDetails),
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  const Icon(Icons.list_alt, size: 20, color: Color(0xFF8B7FCC)),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Text(
+                      'View all profile details',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A2E)),
+                    ),
+                  ),
+                  Icon(
+                    _showAllDetails ? Icons.expand_less : Icons.expand_more,
+                    color: const Color(0xFF9CA3AF),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_showAllDetails) ...[
+            const Divider(height: 1, color: Color(0xFFF0EEF8)),
+            ...fields.map((entry) {
+              final isLast = entry == fields.last;
+              return Column(
+                children: [
+                  _DetailRow(label: entry.key, value: entry.value),
+                  if (!isLast) _divider(),
+                ],
+              );
+            }),
+          ],
+        ],
       ),
     );
   }
@@ -269,6 +583,38 @@ class _ProfileRow extends StatelessWidget {
             ),
           ),
           Icon(Icons.edit_outlined, size: 18, color: Colors.grey[350]),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _DetailRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E)),
+            ),
+          ),
         ],
       ),
     );
