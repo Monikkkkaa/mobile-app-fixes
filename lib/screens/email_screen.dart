@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
 import 'otp_screen.dart';
+import 'sign_in_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
 class EmailScreen extends StatefulWidget {
-  const EmailScreen({super.key});
+  final bool fromInvite;
+  const EmailScreen({super.key, this.fromInvite = false});
 
   @override
   State<EmailScreen> createState() => _EmailScreenState();
@@ -40,6 +42,7 @@ class _EmailScreenState extends State<EmailScreen> {
           builder: (_) => OtpScreen(
             phoneNumber: _emailController.text.trim(),
             isEmail: true,
+            fromInvite: widget.fromInvite,
           ),
         ),
       );
@@ -211,6 +214,30 @@ class _EmailScreenState extends State<EmailScreen> {
                             color: Colors.white,
                           ),
                         ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: GestureDetector(
+                  onTap: () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SignInScreen()),
+                  ),
+                  child: RichText(
+                    text: const TextSpan(
+                      style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                      children: [
+                        TextSpan(text: 'Use '),
+                        TextSpan(
+                          text: 'mobile instead',
+                          style: TextStyle(
+                            color: _brand,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 32),

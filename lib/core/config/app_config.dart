@@ -3,9 +3,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class AppConfig {
   AppConfig._();
 
-  // Toggle this to true to skip all API calls and walk through screens freely.
-  // Set to false when you want to test against the real backend.
-  static const bool mockMode = true;
+  static const String productionBaseUrl = 'https://api-b100.remakelabs.io';
 
-  static String get baseUrl => dotenv.env['API_BASE_URL'] ?? '';
+  static String get baseUrl =>
+      dotenv.env['API_BASE_URL']?.trim().isNotEmpty == true
+          ? dotenv.env['API_BASE_URL']!.trim()
+          : productionBaseUrl;
 }

@@ -14,14 +14,19 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uri = Uri.base;
-    final inviterName = uri.queryParameters['inviter_name'];
-    final isInviteLink = inviterName != null;
+    final params = uri.queryParameters;
+
+    // Detect invitation link by the presence of 'token' parameter
+    final token = params['token'];
+    final isInviteLink = token != null && token.isNotEmpty;
 
     final Widget home = isInviteLink
         ? InvitationScreen(
-            inviterName: inviterName,
-            inviterInitials: uri.queryParameters['inviter_initials'] ?? 'AP',
-            familyName: uri.queryParameters['family_name'] ?? 'Family',
+            name: params['name'] ?? '',
+            invitedBy: params['invited_by'] ?? 'Admin',
+            familyName: params['family_name'] ?? 'Family',
+            expires: params['expires'],
+            token: token,
           )
         : const SignInScreen();
 

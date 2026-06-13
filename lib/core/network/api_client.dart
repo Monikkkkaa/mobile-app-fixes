@@ -40,12 +40,35 @@ class ApiClient {
     return _parse(res);
   }
 
+  String _errorMessage(Map<String, dynamic> data, String fallback) {
+    final message = data['message'];
+    if (message != null && message.toString().isNotEmpty) {
+      return message.toString();
+    }
+    final detail = data['detail'];
+    if (detail != null && detail.toString().isNotEmpty) {
+      return detail.toString();
+    }
+    final error = data['error'];
+    if (error is Map) {
+      final nested = error['message'] ?? error['code'];
+      if (nested != null && nested.toString().isNotEmpty) {
+        return nested.toString();
+      }
+    } else if (error != null && error.toString().isNotEmpty) {
+      return error.toString();
+    }
+    return fallback;
+  }
+
   Map<String, dynamic> _parse(http.Response res) {
     try {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       if (res.statusCode >= 200 && res.statusCode < 300) return data;
-      final msg = data['message'] ?? data['error'] ?? data['detail'] ?? res.body;
-      throw ApiException(res.statusCode, msg.toString());
+      throw ApiException(
+        res.statusCode,
+        _errorMessage(data, res.body),
+      );
     } on ApiException {
       rethrow;
     } catch (_) {

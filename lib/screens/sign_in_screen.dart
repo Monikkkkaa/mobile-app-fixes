@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
+import 'email_screen.dart';
 import 'otp_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
@@ -205,19 +206,29 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                       const SizedBox(height: 14),
                       Center(
-                        child: RichText(
-                          text: const TextSpan(
-                            style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-                            children: [
-                              TextSpan(text: 'Use '),
-                              TextSpan(
-                                text: 'email instead',
-                                style: TextStyle(
-                                  color: _brand,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const EmailScreen()),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: RichText(
+                              text: const TextSpan(
+                                style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                                children: [
+                                  TextSpan(text: 'Use '),
+                                  TextSpan(
+                                    text: 'email instead',
+                                    style: TextStyle(
+                                      color: _brand,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),

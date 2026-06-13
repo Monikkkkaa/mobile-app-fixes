@@ -12,47 +12,44 @@ class AuthService {
   String? refreshToken;
   Map<String, dynamic>? currentUser;
 
+  /// Invitation token from the deep-link URL, set before auth begins.
+  String? invitationToken;
+
   Future<void> sendOtp(String mobile) async {
-    if (AppConfig.mockMode) {
-      await Future.delayed(const Duration(milliseconds: 400));
-      return;
-    }
+    final body = <String, dynamic>{
+      'identifier': mobile,
+      'identifier_type': 'mobile',
+    };
     final res = await ApiClient.instance.post(
       '/api/v1/auth/user/otp-send',
-      {'identifier': mobile, 'identifier_type': 'mobile'},
+      body,
     );
     _preAuthSessionId = res['pre_auth_session_id'] as String;
     _deviceId = res['device_id'] as String;
   }
 
   Future<void> sendEmailOtp(String email) async {
-    if (AppConfig.mockMode) {
-      await Future.delayed(const Duration(milliseconds: 400));
-      return;
-    }
+    final body = <String, dynamic>{
+      'identifier': email,
+      'identifier_type': 'email',
+    };
     final res = await ApiClient.instance.post(
       '/api/v1/auth/user/otp-send',
-      {'identifier': email, 'identifier_type': 'email'},
+      body,
     );
     _preAuthSessionId = res['pre_auth_session_id'] as String;
     _deviceId = res['device_id'] as String;
   }
 
   Future<void> verifyOtp(String otp) async {
-    if (AppConfig.mockMode) {
-      await Future.delayed(const Duration(milliseconds: 400));
-      accessToken = 'mock_access_token';
-      refreshToken = 'mock_refresh_token';
-      currentUser = {'name': 'Sunita Sharma'};
-      return;
-    }
+    final body = <String, dynamic>{
+      'pre_auth_session_id': _preAuthSessionId!,
+      'device_id': _deviceId!,
+      'otp': otp,
+    };
     final res = await ApiClient.instance.post(
       '/api/v1/auth/user/otp-verify',
-      {
-        'pre_auth_session_id': _preAuthSessionId!,
-        'device_id': _deviceId!,
-        'otp': otp,
-      },
+      body,
     );
     accessToken = res['access_token'] as String?;
     refreshToken = res['refresh_token'] as String?;
@@ -69,12 +66,6 @@ class AuthService {
   }
 
   Future<Map<String, dynamic>> getProfile() async {
-    if (AppConfig.mockMode) {
-      await Future.delayed(const Duration(milliseconds: 400));
-      final data = _mockProfile();
-      currentUser = data;
-      return data;
-    }
     if (accessToken == null) {
       throw const ApiException(401, 'Not authenticated');
     }
@@ -98,41 +89,13 @@ class AuthService {
   }
 
   Future<void> updateProfile(Map<String, dynamic> fields) async {
-    if (AppConfig.mockMode) return;
-    if (accessToken == null) return;
+    if (accessToken == null) {
+      throw const ApiException(401, 'Not authenticated');
+    }
     await ApiClient.instance.put(
       '/api/v1/profile',
       fields,
       token: accessToken,
     );
   }
-
-  static Map<String, dynamic> _mockProfile() => {
-        'id': '86346539-a4c0-4682-9081-0815cadbe46f',
-        'f_name': 'test',
-        'l_name': 'test name',
-        'full_name': '',
-        'email': 'child2@sharklasers.com',
-        'mobile': '+912323232323',
-        'dob': '2026-06-10',
-        'address': 'asdadadas',
-        'profile_photo': '/upload/1781293574555020000_upload.png',
-        'gender': 'Male',
-        'marital_status': 'Widowed',
-        'nationality': 'Other',
-        'blood_group': 'B+',
-        'aadhaar': '343434343434',
-        'occupation': 'zsxczxc',
-        'preferred_language': 'asdasda',
-        'communication_method': ['Call', 'Email'],
-        'alternate_mobile': '+912334455643',
-        'roles': 'USER',
-        'invitation_status': 'accepted',
-        'status': 'pending_verification',
-        'create_by': '4f133a90-703d-410b-aa7d-e39e1d2657cb',
-        'children_count': 0,
-        'created_at': '2026-06-13T01:17:44+05:30',
-        'parent_user_id': '4f133a90-703d-410b-aa7d-e39e1d2657cb',
-        'children': <dynamic>[],
-      };
 }

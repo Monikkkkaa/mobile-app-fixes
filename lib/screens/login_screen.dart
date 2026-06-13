@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
+import 'email_screen.dart';
 import 'otp_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
@@ -165,65 +166,93 @@ class _LoginScreenState extends State<LoginScreen> {
             // Bottom send code button
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: _loading
-                      ? null
-                      : () async {
-                          final phone = _phoneController.text.trim();
-                          if (phone.isEmpty) return;
-                          setState(() {
-                            _loading = true;
-                            _error = null;
-                          });
-                          try {
-                            await AuthService.instance.sendOtp(phone);
-                            if (!mounted) return;
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => OtpScreen(phoneNumber: phone, fromInvite: true),
-                              ),
-                            );
-                          } on ApiException catch (e) {
-                            setState(() => _error = e.message);
-                          } catch (e) {
-                            setState(() => _error = e.toString());
-                          } finally {
-                            if (mounted) setState(() => _loading = false);
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _brand,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: _loading
+                          ? null
+                          : () async {
+                              final phone = _phoneController.text.trim();
+                              if (phone.isEmpty) return;
+                              setState(() {
+                                _loading = true;
+                                _error = null;
+                              });
+                              try {
+                                await AuthService.instance.sendOtp(phone);
+                                if (!mounted) return;
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => OtpScreen(phoneNumber: phone, fromInvite: true),
+                                  ),
+                                );
+                              } on ApiException catch (e) {
+                                setState(() => _error = e.message);
+                              } catch (e) {
+                                setState(() => _error = e.toString());
+                              } finally {
+                                if (mounted) setState(() => _loading = false);
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _brand,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: _loading
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'Send code',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(width: 8),
+                                Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                              ],
+                            ),
                     ),
                   ),
-                  child: _loading
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                        )
-                      : const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                  const SizedBox(height: 14),
+                  Center(
+                    child: GestureDetector(
+                      onTap: () => Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (_) => const EmailScreen(fromInvite: true)),
+                      ),
+                      child: RichText(
+                        text: const TextSpan(
+                          style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
                           children: [
-                            Text(
-                              'Send code',
+                            TextSpan(text: 'Use '),
+                            TextSpan(
+                              text: 'email instead',
                               style: TextStyle(
-                                fontSize: 16,
+                                color: _brand,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
                               ),
                             ),
-                            SizedBox(width: 8),
-                            Icon(Icons.arrow_forward, color: Colors.white, size: 18),
                           ],
                         ),
-                ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
