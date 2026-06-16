@@ -90,7 +90,18 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     if (value == null) return '—';
     if (value is List) {
       if (value.isEmpty) return '—';
-      return value.map((e) => e.toString()).join(', ');
+      return value.map(_formatValue).join(', ');
+    }
+    if (value is Map) {
+      final rows = value.entries
+          .map((entry) {
+            final display = _formatValue(entry.value);
+            if (display == '—') return '';
+            return '${_formatLabel(entry.key.toString())}: $display';
+          })
+          .where((row) => row.isNotEmpty)
+          .toList();
+      return rows.isEmpty ? '—' : rows.join('\n');
     }
     final text = value.toString().trim();
     return text.isEmpty ? '—' : text;
@@ -110,9 +121,19 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   }
 
   String _formatLabel(String key) {
-    return key
-        .split('_')
-        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+    final spaced = key
+        .replaceAll('_', ' ')
+        .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}');
+    return spaced
+        .split(' ')
+        .map((word) {
+          if (word.isEmpty) return word;
+          final lower = word.toLowerCase();
+          if (lower == 'id') return 'ID';
+          if (lower == 'bmi') return 'BMI';
+          if (lower == 'tpa') return 'TPA';
+          return '${word[0].toUpperCase()}${word.substring(1)}';
+        })
         .join(' ');
   }
 
@@ -134,8 +155,41 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       'occupation',
       'preferred_language',
       'communication_method',
+      'health_conditions',
       'address',
+      'off_address',
+      'city',
+      'state',
+      'pin_code',
+      'country',
+      'add_under',
       'profile_photo',
+      'aadhaar_file_url',
+      'aadhaar_file_back_url',
+      'emergency_contact_status',
+      'primaryEmergencyContact',
+      'secondaryEmergencyContact',
+      'preferredHospital',
+      'preferredFamilyMemberToNotify',
+      'organDonorStatus',
+      'medicalConditions',
+      'surgicalHistory',
+      'hospitalizationHistory',
+      'medications',
+      'knownDrugAllergies',
+      'foodAllergies',
+      'environmentalAllergies',
+      'adverseDrugReactions',
+      'familyDoctor',
+      'treatingSpecialists',
+      'preferredNetworks',
+      'healthInsurance',
+      'corporateInsurance',
+      'internationalInsurance',
+      'policyDocuments',
+      'tpaCard',
+      'lifestyle',
+      'seniorCareAssessment',
       'roles',
       'invitation_status',
       'status',
@@ -143,12 +197,15 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       'parent_user_id',
       'create_by',
       'created_at',
+      'family_name',
       'children',
     ];
 
     final entries = <MapEntry<String, String>>[];
+    final addedKeys = <String>{};
     for (final key in orderedKeys) {
       if (!profile.containsKey(key)) continue;
+      if (!addedKeys.add(key)) continue;
       final value = profile[key];
       final display = key == 'dob'
           ? _formatDob(value?.toString())
@@ -156,6 +213,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
               ? _formatDateTime(value?.toString())
               : _formatValue(value);
       entries.add(MapEntry(_formatLabel(key), display));
+    }
+    for (final entry in profile.entries) {
+      if (!addedKeys.add(entry.key)) continue;
+      entries.add(MapEntry(_formatLabel(entry.key), _formatValue(entry.value)));
     }
     return entries;
   }
