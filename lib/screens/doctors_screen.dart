@@ -1,5 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../core/network/api_client.dart';
+import '../core/services/auth_service.dart';
 import 'profile_screen.dart';
+import 'dashboard_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
@@ -14,56 +18,63 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   int _selectedCategory = 0;
   int _selectedTab = 1;
 
+  final _categories = const ['Cardiology', 'Neurology', 'Oncology', 'Pediatrics'];
 
-  final _categories = ['Cardiology', 'Neurology', 'Oncology', 'Pediatrics'];
+  List<_Doctor> _doctors = [];
+  bool _isLoading = true;
 
-  final _doctors = [
-    _Doctor(
-      name: 'Dr. Sarah Mehta',
-      specialty: 'Cardiology Specialist',
-      hospital: 'Apollo Hospitals, Mumbai',
-      rating: 4.9,
-      reviews: 218,
-      experience: '15+ yrs exp',
-      languages: 'English, Hindi',
-      available: true,
-      nextSlot: 'Next: 3:30 PM',
-      avatarColor: Color(0xFFEDE9FF),
-      avatarIconColor: Color(0xFF9B8EC4),
-      hasVideo: true,
-      hasInPerson: true,
-    ),
-    _Doctor(
-      name: 'Dr. Vikram Nair',
-      specialty: 'Neurology Specialist',
-      hospital: 'Fortis Healthcare, Delhi',
-      rating: 4.8,
-      reviews: 184,
-      experience: '12+ yrs exp',
-      languages: 'English, Tamil',
-      available: false,
-      nextSlot: 'Next: Tomorrow',
-      avatarColor: Color(0xFFFFE4E4),
-      avatarIconColor: Color(0xFFE8A0A0),
-      hasVideo: true,
-      hasInPerson: true,
-    ),
-    _Doctor(
-      name: 'Dr. Priya Sharma',
-      specialty: 'General Physician',
-      hospital: 'Max Hospital, Bangalore',
-      rating: 4.7,
-      reviews: 312,
-      experience: '10+ yrs exp',
-      languages: 'English, Kannada',
-      available: true,
-      nextSlot: 'Next: 5:00 PM',
-      avatarColor: Color(0xFFE4F5E4),
-      avatarIconColor: Color(0xFF80C080),
-      hasVideo: true,
-      hasInPerson: false,
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _fetchDoctors();
+  }
+
+  Future<void> _fetchDoctors() async {
+    try {
+      final data = await ApiClient.instance.get('/api/v1/doctor', token: AuthService.instance.accessToken);
+      if (data['status'] == true && data['data'] != null) {
+        final List<dynamic> doctorsData = data['data'];
+          setState(() {
+            _doctors = doctorsData.map((d) {
+              final title = d['title']?.toString() ?? 'Dr.';
+              final name = d['full_name']?.toString() ?? 'Unknown';
+              final exp = d['years_of_experience']?.toString() ?? '0';
+              final status = d['status']?.toString() == 'active';
+              final primarySpecialty = d['primary_specialty']?.toString() ?? 'Specialist';
+              final specialty = primarySpecialty.isNotEmpty ? primarySpecialty : 'General Physician';
+              
+              return _Doctor(
+                name: '$title $name'.trim(),
+                specialty: specialty,
+                hospital: 'Apollo Hospitals', // Placeholder
+                rating: 4.8, // Placeholder
+                reviews: 120, // Placeholder
+                experience: '$exp+ yrs exp',
+                languages: 'English, Hindi', // Placeholder
+                available: status,
+                nextSlot: 'Next: 3:30 PM', // Placeholder
+                avatarColor: const Color(0xFFEDE9FF),
+                avatarIconColor: const Color(0xFF9B8EC4),
+                tags: const [
+                  DoctorTag(label: 'Video', icon: Icons.videocam_outlined, isPrimary: false),
+                  DoctorTag(label: 'In-Person', icon: Icons.check_circle_outline, isPrimary: true),
+                ],
+                email: d['email']?.toString(),
+                mobile: d['mobile']?.toString(),
+                profilePhoto: d['profile_photo']?.toString(),
+              );
+            }).toList();
+            _isLoading = false;
+          });
+        }
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+      // Handle error gracefully, maybe show a snackbar or fallback to hardcoded list
+      debugPrint('Error fetching doctors: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,15 +191,23 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                   // Doctor cards
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (_, i) => Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _DoctorCard(doctor: _doctors[i]),
-                        ),
-                        childCount: _doctors.length,
-                      ),
-                    ),
+                    sliver: _isLoading
+                        ? const SliverFillRemaining(
+                            child: Center(child: CircularProgressIndicator(color: _brand)),
+                          )
+                        : _doctors.isEmpty
+                            ? const SliverFillRemaining(
+                                child: Center(child: Text('No doctors found', style: TextStyle(color: Color(0xFF9CA3AF)))),
+                              )
+                            : SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (_, i) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: _DoctorCard(doctor: _doctors[i]),
+                                  ),
+                                  childCount: _doctors.length,
+                                ),
+                              ),
                   ),
                 ],
               ),
@@ -196,7 +215,16 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             // Bottom nav
             _BottomNav(
               selectedIndex: _selectedTab,
-              onTap: (i) => setState(() => _selectedTab = i),
+              onTap: (i) {
+                if (i == 0) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                  );
+                } else {
+                  setState(() => _selectedTab = i);
+                }
+              },
             ),
           ],
         ),
@@ -234,12 +262,14 @@ class _DoctorCard extends StatelessWidget {
               Container(
                 width: 60,
                 height: 60,
+                clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: doctor.avatarColor,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(Icons.person,
-                    color: doctor.avatarIconColor, size: 32),
+                child: (doctor.profilePhoto != null && doctor.profilePhoto!.isNotEmpty)
+                    ? Image.network(doctor.profilePhoto!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.person, color: doctor.avatarIconColor, size: 32))
+                    : Icon(Icons.person, color: doctor.avatarIconColor, size: 32),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -262,20 +292,58 @@ class _DoctorCard extends StatelessWidget {
                           fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on_outlined,
-                            size: 12, color: Color(0xFF9CA3AF)),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          child: Text(
-                            doctor.hospital,
-                            style: const TextStyle(
-                                fontSize: 12, color: Color(0xFF9CA3AF)),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined,
+                              size: 12, color: Color(0xFF9CA3AF)),
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: Text(
+                              doctor.hospital,
+                              style: const TextStyle(
+                                  fontSize: 12, color: Color(0xFF9CA3AF)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (doctor.email != null && doctor.email!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.email_outlined,
+                                  size: 12, color: Color(0xFF9CA3AF)),
+                              const SizedBox(width: 2),
+                              Expanded(
+                                child: Text(
+                                  doctor.email!,
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Color(0xFF9CA3AF)),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      if (doctor.mobile != null && doctor.mobile!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.phone_outlined,
+                                  size: 12, color: Color(0xFF9CA3AF)),
+                              const SizedBox(width: 2),
+                              Expanded(
+                                child: Text(
+                                  doctor.mobile!,
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Color(0xFF9CA3AF)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                   ],
                 ),
               ),
@@ -366,10 +434,10 @@ class _DoctorCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              if (doctor.hasVideo) _TagChip(label: 'Video', filled: false),
-              if (doctor.hasVideo) const SizedBox(width: 8),
-              if (doctor.hasInPerson)
-                _TagChip(label: 'In-Person', filled: true),
+              ...doctor.tags.map((t) => Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _TagChip(tag: t),
+              )),
               const Spacer(),
               SizedBox(
                 height: 36,
@@ -407,36 +475,35 @@ class _DoctorCard extends StatelessWidget {
 }
 
 class _TagChip extends StatelessWidget {
-  final String label;
-  final bool filled;
-  const _TagChip({required this.label, required this.filled});
+  final DoctorTag tag;
+  const _TagChip({required this.tag});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: filled ? const Color(0xFFEDE9FF) : Colors.white,
+        color: tag.isPrimary ? const Color(0xFFEDE9FF) : Colors.white,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: filled ? const Color(0xFFC4B5FD) : const Color(0xFFE5E7EB),
+          color: tag.isPrimary ? const Color(0xFFC4B5FD) : const Color(0xFFE5E7EB),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            filled ? Icons.check_circle_outline : Icons.videocam_outlined,
+            tag.icon,
             size: 13,
-            color: filled ? _brand : const Color(0xFF6B7280),
+            color: tag.isPrimary ? _brand : const Color(0xFF6B7280),
           ),
           const SizedBox(width: 4),
           Text(
-            label,
+            tag.label,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: filled ? _brand : const Color(0xFF6B7280),
+              color: tag.isPrimary ? _brand : const Color(0xFF6B7280),
             ),
           ),
         ],
@@ -508,8 +575,12 @@ class _Doctor {
   final String name, specialty, hospital, experience, languages, nextSlot;
   final double rating;
   final int reviews;
-  final bool available, hasVideo, hasInPerson;
+  final bool available;
   final Color avatarColor, avatarIconColor;
+  final List<DoctorTag> tags;
+  final String? email;
+  final String? mobile;
+  final String? profilePhoto;
 
   const _Doctor({
     required this.name,
@@ -523,7 +594,16 @@ class _Doctor {
     required this.nextSlot,
     required this.avatarColor,
     required this.avatarIconColor,
-    required this.hasVideo,
-    required this.hasInPerson,
+    required this.tags,
+    this.email,
+    this.mobile,
+    this.profilePhoto,
   });
+}
+
+class DoctorTag {
+  final String label;
+  final IconData icon;
+  final bool isPrimary;
+  const DoctorTag({required this.label, required this.icon, required this.isPrimary});
 }

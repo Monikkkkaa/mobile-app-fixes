@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'doctors_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _brandLight = Color(0xFFEDE9FF);
@@ -496,11 +497,10 @@ class _BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
-      (Icons.home_rounded, 'Home', true),
-      (Icons.track_changes_outlined, 'Care Plan', false),
-      (Icons.calendar_month_outlined, 'Appts', false),
-      (Icons.medication_outlined, 'Meds', false),
-      (Icons.person_outline, 'You', false),
+      (Icons.home_outlined, 'Home', true),
+      (Icons.bookmark_outlined, 'Doctors', false),
+      (Icons.calendar_today_outlined, 'Schedule', false),
+      (Icons.person_outline, 'Profile', false),
     ];
 
     return Container(
@@ -511,9 +511,18 @@ class _BottomNav extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: items.map((item) {
+        children: items.asMap().entries.map((entry) {
+          final i = entry.key;
+          final item = entry.value;
           return GestureDetector(
-            onTap: () {},
+            onTap: () {
+              if (i == 1) { // Doctors
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const DoctorsScreen()),
+                );
+              }
+            },
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
