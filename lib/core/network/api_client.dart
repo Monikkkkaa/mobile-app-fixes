@@ -40,6 +40,16 @@ class ApiClient {
     return _parse(res);
   }
 
+  Future<Map<String, dynamic>> patch(String path, Map<String, dynamic> body,
+      {String? token}) async {
+    final res = await _client.patch(
+      _uri(path),
+      headers: _headers(token: token),
+      body: jsonEncode(body),
+    );
+    return _parse(res);
+  }
+
   String _errorMessage(Map<String, dynamic> data, String fallback) {
     final message = data['message'];
     if (message != null && message.toString().isNotEmpty) {

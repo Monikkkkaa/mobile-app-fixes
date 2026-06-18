@@ -24,6 +24,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
   Map<String, dynamic>? _request;
   Map<String, dynamic>? _user;
   bool _isLoading = true;
+  bool _isUpdating = false;
   String? _error;
 
   @override
@@ -57,6 +58,72 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
         _error = e.toString();
       });
     }
+  }
+
+  Future<void> _updateStatus(String status, String reason) async {
+    setState(() => _isUpdating = true);
+    try {
+      await ApiClient.instance.patch(
+        '/api/v1/doctor-appointments/${widget.requestId}/status',
+        {'status': status, 'reason': reason},
+        token: AuthService.instance.accessToken,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(children: [
+              const Icon(Icons.check_circle, color: Colors.white, size: 18),
+              const SizedBox(width: 10),
+              Text('Appointment marked as ${status[0].toUpperCase()}${status.substring(1)}'),
+            ]),
+            backgroundColor: status == 'cancelled'
+                ? const Color(0xFFEF4444)
+                : const Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+        await _fetchDetail();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isUpdating = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(children: [
+              const Icon(Icons.error_outline, color: Colors.white, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  e.toString().replaceFirst(RegExp(r'ApiException\(\d+\): '), ''),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ]),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+      }
+    }
+  }
+
+  void _showStatusSheet(String action) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _StatusActionSheet(
+        action: action,
+        onConfirm: (reason) => _updateStatus(action, reason),
+      ),
+    );
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -130,6 +197,14 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
           'fg': const Color(0xFF059669),
           'icon': Icons.event_available_rounded,
         };
+      case 'complete':
+      case 'completed':
+        return {
+          'bg': const Color(0xFFEFF6FF),
+          'border': const Color(0xFFBFDBFE),
+          'fg': const Color(0xFF3B82F6),
+          'icon': Icons.verified_rounded,
+        };
       case 'sent':
         return {
           'bg': const Color(0xFFFFFBEB),
@@ -158,6 +233,11 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currentStatus = _request?['status']?.toString() ?? '';
+    final isFinal = currentStatus == 'cancelled' ||
+        currentStatus == 'complete' ||
+        currentStatus == 'completed';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8FB),
       body: SafeArea(
@@ -196,7 +276,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                   ),
                   // Refresh
                   GestureDetector(
-                    onTap: _fetchDetail,
+                    onTap: _isLoading ? null : _fetchDetail,
                     child: Container(
                       width: 36,
                       height: 36,
@@ -225,8 +305,8 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                       : _request == null
                           ? const Center(
                               child: Text('No data found',
-                                  style:
-                                      TextStyle(color: Color(0xFF9CA3AF))))
+                                  style: TextStyle(
+                                      color: Color(0xFF9CA3AF))))
                           : _DetailBody(
                               request: _request!,
                               user: _user,
@@ -234,6 +314,329 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                               fmt: _fmt,
                               fmtDate: _fmtDate,
                             ),
+            ),
+            // ── Action buttons ────────────────────────────────────────────
+            if (!_isLoading && _request != null && !isFinal)
+              _ActionBar(
+                isUpdating: _isUpdating,
+                onComplete: () => _showStatusSheet('complete'),
+                onCancel: () => _showStatusSheet('cancelled'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Action Bar ───────────────────────────────────────────────────────────────
+
+class _ActionBar extends StatelessWidget {
+  final bool isUpdating;
+  final VoidCallback onComplete;
+  final VoidCallback onCancel;
+
+  const _ActionBar({
+    required this.isUpdating,
+    required this.onComplete,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFF3F4F6))),
+      ),
+      child: isUpdating
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: CircularProgressIndicator(color: _brand, strokeWidth: 2.5),
+              ),
+            )
+          : Row(
+              children: [
+                // Cancel button
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onCancel,
+                    icon: const Icon(Icons.cancel_outlined,
+                        size: 16, color: Color(0xFFEF4444)),
+                    label: const Text(
+                      'Cancel',
+                      style: TextStyle(
+                          color: Color(0xFFEF4444),
+                          fontWeight: FontWeight.w700),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFEF4444)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Complete button
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: onComplete,
+                    icon: const Icon(Icons.verified_rounded,
+                        size: 16, color: Colors.white),
+                    label: const Text(
+                      'Complete',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w700),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      elevation: 0,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+// ─── Status Action Sheet ──────────────────────────────────────────────────────
+
+class _StatusActionSheet extends StatefulWidget {
+  final String action; // 'complete' | 'cancelled'
+  final Future<void> Function(String reason) onConfirm;
+
+  const _StatusActionSheet({
+    required this.action,
+    required this.onConfirm,
+  });
+
+  @override
+  State<_StatusActionSheet> createState() => _StatusActionSheetState();
+}
+
+class _StatusActionSheetState extends State<_StatusActionSheet> {
+  final _reasonController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _isSubmitting = false;
+
+  bool get _isCancel => widget.action == 'cancelled';
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSubmitting = true);
+    await widget.onConfirm(_reasonController.text.trim());
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottomInset),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Handle
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+            // Icon + Title
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: _isCancel
+                        ? const Color(0xFFFEF2F2)
+                        : const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    _isCancel
+                        ? Icons.cancel_outlined
+                        : Icons.verified_rounded,
+                    color: _isCancel
+                        ? const Color(0xFFEF4444)
+                        : const Color(0xFF10B981),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _isCancel
+                            ? 'Cancel Appointment'
+                            : 'Complete Appointment',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1A1A2E),
+                        ),
+                      ),
+                      Text(
+                        _isCancel
+                            ? 'Please provide a reason for cancellation.'
+                            : 'Add any notes about the completion.',
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF9CA3AF)),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: Color(0xFF9CA3AF)),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const Divider(color: Color(0xFFF3F4F6), height: 1),
+            const SizedBox(height: 20),
+            Text(
+              _isCancel ? 'Reason for Cancellation' : 'Completion Notes',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF374151),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _reasonController,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: _isCancel
+                    ? 'e.g. Doctor emergency; needs reschedule.'
+                    : 'e.g. Consultation completed successfully.',
+                hintStyle: const TextStyle(
+                    color: Color(0xFFD1D5DB), fontSize: 14),
+                filled: true,
+                fillColor: const Color(0xFFF9FAFB),
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14, vertical: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: _isCancel
+                        ? const Color(0xFFEF4444)
+                        : _brand,
+                    width: 1.5,
+                  ),
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFEF4444)),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                      color: Color(0xFFEF4444), width: 1.5),
+                ),
+              ),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return _isCancel
+                      ? 'Please enter a reason'
+                      : 'Please enter a note';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 20),
+            // Confirm button
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                onPressed: _isSubmitting ? null : _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _isCancel
+                      ? const Color(0xFFEF4444)
+                      : const Color(0xFF10B981),
+                  disabledBackgroundColor: (_isCancel
+                          ? const Color(0xFFEF4444)
+                          : const Color(0xFF10B981))
+                      .withOpacity(0.6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  elevation: 0,
+                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2.5),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _isCancel
+                                ? Icons.cancel_outlined
+                                : Icons.verified_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _isCancel
+                                ? 'Confirm Cancellation'
+                                : 'Mark as Complete',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           ],
         ),
@@ -293,11 +696,9 @@ class _DetailBody extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          request['doctor_id'] != null
-                              ? 'Doctor Appointment'
-                              : 'Appointment',
-                          style: const TextStyle(
+                        const Text(
+                          'Doctor Appointment',
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF1A1A2E),
@@ -315,11 +716,11 @@ class _DetailBody extends StatelessWidget {
                   statusBadge(status),
                 ],
               ),
-              if (isScheduled && (scheduleDate != null || scheduleTime != null)) ...[
+              if (isScheduled &&
+                  (scheduleDate != null || scheduleTime != null)) ...[
                 const SizedBox(height: 16),
                 const Divider(color: Color(0xFFF3F4F6), height: 1),
                 const SizedBox(height: 14),
-                // Schedule highlight
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
@@ -389,8 +790,7 @@ class _DetailBody extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                mode[0].toUpperCase() +
-                                    mode.substring(1),
+                                mode[0].toUpperCase() + mode.substring(1),
                                 style: const TextStyle(
                                     fontSize: 12,
                                     color: Colors.white,
@@ -409,7 +809,8 @@ class _DetailBody extends StatelessWidget {
         const SizedBox(height: 14),
 
         // ── Issue & Description ────────────────────────────────────────────
-        _SectionHeader(icon: Icons.medical_information_outlined,
+        _SectionHeader(
+            icon: Icons.medical_information_outlined,
             label: 'Patient Issue'),
         _Card(
           child: Column(
@@ -549,8 +950,7 @@ class _DetailBody extends StatelessWidget {
         ],
 
         // ── Emergency Contacts ─────────────────────────────────────────────
-        if (user != null &&
-            user!['primaryEmergencyContact'] != null) ...[
+        if (user != null && user!['primaryEmergencyContact'] != null) ...[
           _SectionHeader(
               icon: Icons.emergency_outlined,
               label: 'Emergency Contact'),
