@@ -62,6 +62,11 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                 email: d['email']?.toString(),
                 mobile: d['mobile']?.toString(),
                 profilePhoto: d['profile_photo']?.toString(),
+                doctorUserId: () {
+                  final id = (d['id'] ?? d['user_id'])?.toString();
+                  debugPrint('Doctor keys: ${d.keys.toList()}, resolved ID: $id');
+                  return id;
+                }(),
               );
             }).toList();
             _isLoading = false;
@@ -442,7 +447,14 @@ class _DoctorCard extends StatelessWidget {
               SizedBox(
                 height: 36,
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => _RequestAppointmentSheet(doctor: doctor),
+                    );
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brand,
                     shape: RoundedRectangleBorder(
@@ -452,16 +464,16 @@ class _DoctorCard extends StatelessWidget {
                   ),
                   child: const Row(
                     children: [
+                      Icon(Icons.calendar_month_outlined,
+                          size: 14, color: Colors.white),
+                      SizedBox(width: 6),
                       Text(
-                        'View Slots',
+                        'Request Appointment',
                         style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: Colors.white),
                       ),
-                      SizedBox(width: 4),
-                      Icon(Icons.arrow_forward,
-                          size: 14, color: Colors.white),
                     ],
                   ),
                 ),
@@ -473,6 +485,351 @@ class _DoctorCard extends StatelessWidget {
     );
   }
 }
+
+// ─── Request Appointment Bottom Sheet ────────────────────────────────────────
+
+class _RequestAppointmentSheet extends StatefulWidget {
+  final _Doctor doctor;
+  const _RequestAppointmentSheet({required this.doctor});
+
+  @override
+  State<_RequestAppointmentSheet> createState() =>
+      _RequestAppointmentSheetState();
+}
+
+class _RequestAppointmentSheetState
+    extends State<_RequestAppointmentSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _issueController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _issueController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSubmitting = true);
+
+    try {
+      debugPrint('Submitting appointment request for doctor_id: ${widget.doctor.doctorUserId}');
+      await ApiClient.instance.post(
+        '/api/v1/doctor-requests',
+        {
+          'doctor_id': widget.doctor.doctorUserId ?? '',
+          'patient_issue': _issueController.text.trim(),
+          'description': _descriptionController.text.trim(),
+        },
+        token: AuthService.instance.accessToken,
+      );
+
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.white, size: 18),
+                SizedBox(width: 10),
+                Text('Appointment request sent successfully!'),
+              ],
+            ),
+            backgroundColor: const Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline, color: Colors.white, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    e.toString().replaceFirst('ApiException(', '').replaceFirst(RegExp(r'\d+\): '), ''),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottomInset),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Handle bar
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+            // Header
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: widget.doctor.avatarColor,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: (widget.doctor.profilePhoto != null &&
+                          widget.doctor.profilePhoto!.isNotEmpty)
+                      ? Image.network(widget.doctor.profilePhoto!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                              Icons.person,
+                              color: widget.doctor.avatarIconColor,
+                              size: 24))
+                      : Icon(Icons.person,
+                          color: widget.doctor.avatarIconColor, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.doctor.name,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1A1A2E),
+                        ),
+                      ),
+                      Text(
+                        widget.doctor.specialty,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: _brand,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: Color(0xFF9CA3AF)),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const Divider(color: Color(0xFFF3F4F6), height: 1),
+            const SizedBox(height: 20),
+            const Text(
+              'Request Appointment',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Describe your concern and we\'ll connect you with the doctor.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+            ),
+            const SizedBox(height: 20),
+            // Issue field
+            const Text(
+              'Issue / Chief Complaint',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF374151),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _issueController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'e.g. Fever and body ache',
+                hintStyle: const TextStyle(
+                    color: Color(0xFFD1D5DB), fontSize: 14),
+                filled: true,
+                fillColor: const Color(0xFFF9FAFB),
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14, vertical: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: _brand, width: 1.5),
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                      const BorderSide(color: Color(0xFFEF4444)),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                      const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+                ),
+              ),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Please enter your issue';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            // Description field
+            const Text(
+              'Description',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF374151),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _descriptionController,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText:
+                    'Describe your symptoms in detail, how long you\'ve had them, etc.',
+                hintStyle: const TextStyle(
+                    color: Color(0xFFD1D5DB), fontSize: 14),
+                filled: true,
+                fillColor: const Color(0xFFF9FAFB),
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14, vertical: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: _brand, width: 1.5),
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                      const BorderSide(color: Color(0xFFEF4444)),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                      const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+                ),
+              ),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Please provide a description';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 24),
+            // Submit button
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                onPressed: _isSubmitting ? null : _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _brand,
+                  disabledBackgroundColor: _brand.withOpacity(0.6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  elevation: 0,
+                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.send_outlined,
+                              color: Colors.white, size: 18),
+                          SizedBox(width: 8),
+                          Text(
+                            'Send Request',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Tag Chip ─────────────────────────────────────────────────────────────────
 
 class _TagChip extends StatelessWidget {
   final DoctorTag tag;
@@ -581,6 +938,7 @@ class _Doctor {
   final String? email;
   final String? mobile;
   final String? profilePhoto;
+  final String? doctorUserId;
 
   const _Doctor({
     required this.name,
@@ -598,6 +956,7 @@ class _Doctor {
     this.email,
     this.mobile,
     this.profilePhoto,
+    this.doctorUserId,
   });
 }
 
