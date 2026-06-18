@@ -91,7 +91,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             Expanded(
               child: _selectedTab == 3
                   ? const ProfileScreen()
-                  : CustomScrollView(
+                  : _selectedTab == 2
+                      ? const _ScheduleScreen()
+                      : CustomScrollView(
                 slivers: [
                   SliverToBoxAdapter(
                     child: Padding(
@@ -965,4 +967,455 @@ class DoctorTag {
   final IconData icon;
   final bool isPrimary;
   const DoctorTag({required this.label, required this.icon, required this.isPrimary});
+}
+
+// ─── Appointment Request Model ────────────────────────────────────────────────
+
+class _AppointmentRequest {
+  final String id;
+  final String doctorName;
+  final String patientIssue;
+  final String patientDescription;
+  final String status;
+  final String createdAt;
+
+  const _AppointmentRequest({
+    required this.id,
+    required this.doctorName,
+    required this.patientIssue,
+    required this.patientDescription,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory _AppointmentRequest.fromJson(Map<String, dynamic> j) =>
+      _AppointmentRequest(
+        id: j['id']?.toString() ?? '',
+        doctorName: j['doctor_name']?.toString() ?? 'Unknown Doctor',
+        patientIssue: j['patient_issue']?.toString() ?? '',
+        patientDescription: j['patient_description']?.toString() ?? '',
+        status: j['status']?.toString() ?? 'sent',
+        createdAt: j['created_at']?.toString() ?? '',
+      );
+}
+
+// ─── Schedule Screen ──────────────────────────────────────────────────────────
+
+class _ScheduleScreen extends StatefulWidget {
+  const _ScheduleScreen();
+
+  @override
+  State<_ScheduleScreen> createState() => _ScheduleScreenState();
+}
+
+class _ScheduleScreenState extends State<_ScheduleScreen> {
+  List<_AppointmentRequest> _requests = [];
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchRequests();
+  }
+
+  Future<void> _fetchRequests() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final data = await ApiClient.instance.get(
+        '/api/v1/doctor-requests/mine?status=sent',
+        token: AuthService.instance.accessToken,
+      );
+      if (data['status'] == true && data['data'] != null) {
+        final list = data['data'] as List<dynamic>;
+        setState(() {
+          _requests = list
+              .map((e) => _AppointmentRequest.fromJson(e as Map<String, dynamic>))
+              .toList();
+          _isLoading = false;
+        });
+      } else {
+        setState(() => _isLoading = false);
+      }
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  String _formatDate(String iso) {
+    try {
+      final dt = DateTime.parse(iso).toLocal();
+      const months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      ];
+      final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+      final min = dt.minute.toString().padLeft(2, '0');
+      final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+      return '${months[dt.month - 1]} ${dt.day}, ${dt.year}  $hour:$min $ampm';
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Header
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'My Appointments',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1A1A2E),
+                        height: 1.2,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Track your sent appointment requests.',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+                    ),
+                  ],
+                ),
+              ),
+              // Refresh button
+              GestureDetector(
+                onTap: _fetchRequests,
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                  ),
+                  child: const Icon(Icons.refresh_rounded,
+                      color: _brand, size: 20),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Status chip row
+        Padding(
+          padding: const EdgeInsets.only(left: 20, bottom: 16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: _brand,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'Sent Requests',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white),
+            ),
+          ),
+        ),
+        // Content
+        Expanded(
+          child: _isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(color: _brand))
+              : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.wifi_off_rounded,
+                                size: 48, color: Color(0xFFD1D5DB)),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Failed to load requests',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                  color: Color(0xFF1A1A2E)),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF9CA3AF)),
+                            ),
+                            const SizedBox(height: 20),
+                            ElevatedButton.icon(
+                              onPressed: _fetchRequests,
+                              icon: const Icon(Icons.refresh, size: 16),
+                              label: const Text('Retry'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _brand,
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : _requests.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 80,
+                                height: 80,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEDE9FF),
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                child: const Icon(
+                                  Icons.calendar_today_outlined,
+                                  color: _brand,
+                                  size: 36,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              const Text(
+                                'No requests yet',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 17,
+                                  color: Color(0xFF1A1A2E),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Your sent appointment requests\nwill appear here.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF9CA3AF)),
+                              ),
+                            ],
+                          ),
+                        )
+                      : RefreshIndicator(
+                          color: _brand,
+                          onRefresh: _fetchRequests,
+                          child: ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                            itemCount: _requests.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (_, i) =>
+                                _RequestCard(request: _requests[i],
+                                    formatDate: _formatDate),
+                          ),
+                        ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Request Card ─────────────────────────────────────────────────────────────
+
+class _RequestCard extends StatelessWidget {
+  final _AppointmentRequest request;
+  final String Function(String) formatDate;
+
+  const _RequestCard({required this.request, required this.formatDate});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top row: doctor avatar + name + status badge
+          Row(
+            children: [
+              // Avatar placeholder
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDE9FF),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.person,
+                    color: Color(0xFF9B8EC4), size: 26),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      request.doctorName,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1A1A2E),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(Icons.access_time_rounded,
+                            size: 12, color: Color(0xFF9CA3AF)),
+                        const SizedBox(width: 4),
+                        Text(
+                          formatDate(request.createdAt),
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF9CA3AF)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Status badge
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.schedule_rounded,
+                        size: 11, color: Color(0xFFF59E0B)),
+                    const SizedBox(width: 4),
+                    Text(
+                      request.status[0].toUpperCase() +
+                          request.status.substring(1),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFF59E0B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Divider(color: Color(0xFFF3F4F6), height: 1),
+          const SizedBox(height: 12),
+          // Issue
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDE9FF),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.medical_information_outlined,
+                    size: 14, color: _brand),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Issue',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF9CA3AF),
+                          letterSpacing: 0.4),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      request.patientIssue,
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A1A2E)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (request.patientDescription.isNotEmpty) ...
+            [
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.notes_rounded,
+                        size: 14, color: Color(0xFF10B981)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Description',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF9CA3AF),
+                              letterSpacing: 0.4),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          request.patientDescription,
+                          style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF374151)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+        ],
+      ),
+    );
+  }
 }
