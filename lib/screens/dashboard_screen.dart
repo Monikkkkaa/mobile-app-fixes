@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'care_plan_screen.dart';
 import 'doctors_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
@@ -254,14 +255,24 @@ class _QuickActions extends StatelessWidget {
       (Icons.calendar_today_outlined, 'Request\nappointment'),
       (Icons.explore_outlined, 'Book a\nservice'),
       (Icons.description_outlined, 'Upload\nrecord'),
-      (Icons.phone_outlined, 'Call care\nmanager'),
+      (Icons.assignment_outlined, 'Care\nplan'),
     ];
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: actions
-          .map((a) => _QuickActionItem(icon: a.$1, label: a.$2))
-          .toList(),
+      children: actions.asMap().entries.map((entry) {
+        final action = entry.value;
+        return _QuickActionItem(
+          icon: action.$1,
+          label: action.$2,
+          onTap: entry.key == 3
+              ? () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CarePlanScreen()),
+                  )
+              : null,
+        );
+      }).toList(),
     );
   }
 }
@@ -269,33 +280,37 @@ class _QuickActions extends StatelessWidget {
 class _QuickActionItem extends StatelessWidget {
   final IconData icon;
   final String label;
-  const _QuickActionItem({required this.icon, required this.label});
+  final VoidCallback? onTap;
+  const _QuickActionItem({required this.icon, required this.label, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 78,
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(color: _brandLight, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: _brand, size: 20),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF1A1A2E), height: 1.3),
-          ),
-        ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 78,
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(color: _brandLight, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: _brand, size: 20),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF1A1A2E), height: 1.3),
+            ),
+          ],
+        ),
       ),
     );
   }

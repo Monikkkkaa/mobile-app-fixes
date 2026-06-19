@@ -98,4 +98,61 @@ class AuthService {
       token: accessToken,
     );
   }
+
+  Future<List<Map<String, dynamic>>> getCarePlans() async {
+    if (accessToken == null) {
+      throw const ApiException(401, 'Not authenticated');
+    }
+    final res = await ApiClient.instance.get(
+      '/api/v1/me/care-plans',
+      token: accessToken,
+    );
+    final data = res['data'];
+    if (data is List) {
+      return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> getCarePlan(String id) async {
+    if (accessToken == null) {
+      throw const ApiException(401, 'Not authenticated');
+    }
+    final res = await ApiClient.instance.get(
+      '/api/v1/me/care-plans/$id',
+      token: accessToken,
+    );
+    final data = res['data'];
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw const ApiException(0, 'Invalid care plan response');
+  }
+
+  Future<List<Map<String, dynamic>>> getTodayCareActions() async {
+    if (accessToken == null) {
+      throw const ApiException(401, 'Not authenticated');
+    }
+    final res = await ApiClient.instance.get(
+      '/api/v1/me/care-plan-actions/today',
+      token: accessToken,
+    );
+    final data = res['data'];
+    if (data is List) {
+      return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    return const [];
+  }
+
+  Future<void> logCareAction(String actionId, {String status = 'completed', String? note}) async {
+    if (accessToken == null) {
+      throw const ApiException(401, 'Not authenticated');
+    }
+    await ApiClient.instance.post(
+      '/api/v1/me/care-plan-actions/$actionId/logs',
+      {
+        'status': status,
+        if (note != null && note.isNotEmpty) 'note': note,
+      },
+      token: accessToken,
+    );
+  }
 }
