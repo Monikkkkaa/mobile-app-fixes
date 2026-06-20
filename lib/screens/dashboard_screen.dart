@@ -1,14 +1,88 @@
 import 'package:flutter/material.dart';
+import '../core/services/wearables_service.dart';
 import 'care_plan_screen.dart';
 import 'doctors_screen.dart';
+import 'wearables_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _brandLight = Color(0xFFEDE9FF);
 const _arcColor = Color(0xFF5A2FCC);
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   final String userName;
   const DashboardScreen({super.key, this.userName = 'Rajesh'});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  List<Map<String, dynamic>> _latestVitals = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVitals();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _maybePromptWearables(),
+    );
+  }
+
+  Future<void> _loadVitals() async {
+    if (await WearablesService.instance.isConnected()) {
+      await WearablesService.instance.syncDelta();
+    }
+    final latest = await WearablesService.instance.latestReadings();
+    final latestSpo2 = await WearablesService.instance.latestReadingForMetric(
+      'spo2',
+    );
+    if (!mounted) return;
+    setState(() => _latestVitals = _replaceMetric(latest, latestSpo2));
+  }
+
+  List<Map<String, dynamic>> _replaceMetric(
+    List<Map<String, dynamic>> readings,
+    Map<String, dynamic>? replacement,
+  ) {
+    if (replacement == null) return readings;
+    final metric = replacement['metric']?.toString();
+    if (metric == null || metric.isEmpty) return readings;
+    final merged = readings
+        .where((reading) => reading['metric']?.toString() != metric)
+        .map((reading) => Map<String, dynamic>.from(reading))
+        .toList();
+    merged.add(replacement);
+    return merged;
+  }
+
+  Future<void> _maybePromptWearables() async {
+    final shouldPrompt = await WearablesService.instance
+        .shouldShowFirstLoginPrompt();
+    if (!mounted || !shouldPrompt) return;
+    final connect = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Connect your wearable'),
+        content: const Text(
+          'Allow Health Connect or Apple Health access so your care team can monitor vitals and alerts.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Connect'),
+          ),
+        ],
+      ),
+    );
+    if (connect == true) {
+      await WearablesService.instance.requestPermissionsAndInitialSync();
+      await _loadVitals();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +97,7 @@ class DashboardScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Header(userName: userName),
+                    _Header(userName: widget.userName),
                     const SizedBox(height: 20),
                     _CareManagerCard(),
                     const SizedBox(height: 20),
@@ -31,17 +105,46 @@ class DashboardScreen extends StatelessWidget {
                     const SizedBox(height: 24),
                     const Text(
                       'Next appointment',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1A1A2E),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     _AppointmentCard(),
                     const SizedBox(height: 24),
-                    const Text(
-                      'Health snapshot',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => _openWearables(context),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: const [
+                            Expanded(
+                              child: Text(
+                                'Health snapshot',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1A1A2E),
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              color: _brand,
+                              size: 16,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    _HealthSnapshot(),
+                    GestureDetector(
+                      onTap: () => _openWearables(context),
+                      child: _HealthSnapshot(readings: _latestVitals),
+                    ),
                     const SizedBox(height: 20),
                   ],
                 ),
@@ -52,6 +155,14 @@ class DashboardScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openWearables(BuildContext context) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const WearablesScreen()),
+    );
+    await _loadVitals();
   }
 }
 
@@ -79,7 +190,12 @@ class _Header extends StatelessWidget {
               ),
               Text(
                 userName,
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E), height: 1.1),
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1A1A2E),
+                  height: 1.1,
+                ),
               ),
             ],
           ),
@@ -87,7 +203,11 @@ class _Header extends StatelessWidget {
         Stack(
           children: [
             IconButton(
-              icon: const Icon(Icons.notifications_outlined, color: Color(0xFF1A1A2E), size: 26),
+              icon: const Icon(
+                Icons.notifications_outlined,
+                color: Color(0xFF1A1A2E),
+                size: 26,
+              ),
               onPressed: () {},
             ),
             Positioned(
@@ -96,7 +216,10 @@ class _Header extends StatelessWidget {
               child: Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                decoration: const BoxDecoration(
+                  color: Colors.red,
+                  shape: BoxShape.circle,
+                ),
               ),
             ),
           ],
@@ -107,7 +230,11 @@ class _Header extends StatelessWidget {
           backgroundColor: _brandLight,
           child: Text(
             _initials,
-            style: const TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 14),
+            style: const TextStyle(
+              color: _brand,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
         ),
       ],
@@ -157,7 +284,7 @@ class _CareManagerCard extends StatelessWidget {
               Text(
                 'YOUR CARE MANAGER',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.7),
+                  color: Colors.white.withValues(alpha: 0.7),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.2,
@@ -171,7 +298,11 @@ class _CareManagerCard extends StatelessWidget {
                     backgroundColor: const Color(0xFFE8D5F5),
                     child: const Text(
                       'AP',
-                      style: TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 16),
+                      style: TextStyle(
+                        color: _brand,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -180,7 +311,11 @@ class _CareManagerCard extends StatelessWidget {
                     children: [
                       Text(
                         'Amit Patel',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 20,
+                        ),
                       ),
                       SizedBox(height: 2),
                       Text(
@@ -223,7 +358,11 @@ class _CareButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  const _CareButton({required this.icon, required this.label, required this.onTap});
+  const _CareButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +371,7 @@ class _CareButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
+          color: Colors.white.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -240,7 +379,14 @@ class _CareButton extends StatelessWidget {
           children: [
             Icon(icon, color: Colors.white, size: 18),
             const SizedBox(width: 8),
-            Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
           ],
         ),
       ),
@@ -267,9 +413,9 @@ class _QuickActions extends StatelessWidget {
           label: action.$2,
           onTap: entry.key == 3
               ? () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CarePlanScreen()),
-                  )
+                  context,
+                  MaterialPageRoute(builder: (_) => const CarePlanScreen()),
+                )
               : null,
         );
       }).toList(),
@@ -293,21 +439,35 @@ class _QuickActionItem extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Column(
           children: [
             Container(
               width: 42,
               height: 42,
-              decoration: BoxDecoration(color: _brandLight, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: _brandLight,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Icon(icon, color: _brand, size: 20),
             ),
             const SizedBox(height: 8),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF1A1A2E), height: 1.3),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF1A1A2E),
+                height: 1.3,
+              ),
             ),
           ],
         ),
@@ -323,7 +483,13 @@ class _AppointmentCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -342,8 +508,23 @@ class _AppointmentCard extends StatelessWidget {
                   ),
                   child: const Column(
                     children: [
-                      Text('JUN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _brand)),
-                      Text('10', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _brand, height: 1.1)),
+                      Text(
+                        'JUN',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _brand,
+                        ),
+                      ),
+                      Text(
+                        '10',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: _brand,
+                          height: 1.1,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -358,11 +539,18 @@ class _AppointmentCard extends StatelessWidget {
                           const Expanded(
                             child: Text(
                               'Dr. Prashant Mehta',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1A1A2E),
+                              ),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFDCFCE7),
                               borderRadius: BorderRadius.circular(20),
@@ -370,9 +558,20 @@ class _AppointmentCard extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: const [
-                                Icon(Icons.circle, size: 7, color: Color(0xFF16A34A)),
+                                Icon(
+                                  Icons.circle,
+                                  size: 7,
+                                  color: Color(0xFF16A34A),
+                                ),
                                 SizedBox(width: 4),
-                                Text('Confirmed', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF16A34A))),
+                                Text(
+                                  'Confirmed',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF16A34A),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -381,18 +580,41 @@ class _AppointmentCard extends StatelessWidget {
                       const SizedBox(height: 3),
                       const Text(
                         'Cardiology · Breach Candy Hospital',
-                        style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF6B7280),
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Row(
                         children: const [
-                          Icon(Icons.access_time_outlined, size: 14, color: Color(0xFF9CA3AF)),
+                          Icon(
+                            Icons.access_time_outlined,
+                            size: 14,
+                            color: Color(0xFF9CA3AF),
+                          ),
                           SizedBox(width: 4),
-                          Text('10:30 AM', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                          Text(
+                            '10:30 AM',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF6B7280),
+                            ),
+                          ),
                           SizedBox(width: 12),
-                          Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF9CA3AF)),
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: Color(0xFF9CA3AF),
+                          ),
                           SizedBox(width: 4),
-                          Text('Mumbai', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                          Text(
+                            'Mumbai',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF6B7280),
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -401,10 +623,7 @@ class _AppointmentCard extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            height: 1,
-            color: const Color(0xFFF3F4F6),
-          ),
+          Container(height: 1, color: const Color(0xFFF3F4F6)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
@@ -416,7 +635,14 @@ class _AppointmentCard extends StatelessWidget {
                 ),
                 Row(
                   children: const [
-                    Text('Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _brand)),
+                    Text(
+                      'Details',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _brand,
+                      ),
+                    ),
                     SizedBox(width: 2),
                     Icon(Icons.chevron_right, size: 16, color: _brand),
                   ],
@@ -431,17 +657,75 @@ class _AppointmentCard extends StatelessWidget {
 }
 
 class _HealthSnapshot extends StatelessWidget {
+  const _HealthSnapshot({required this.readings});
+
+  final List<Map<String, dynamic>> readings;
+
   @override
   Widget build(BuildContext context) {
+    final byMetric = {for (final r in readings) r['metric']?.toString(): r};
+    final heartRate = _value(byMetric['heart_rate']);
+    final spo2Reading = byMetric['spo2'];
+    final spo2 = _value(spo2Reading);
+    final spo2Stale = _isStale(spo2Reading);
+    final glucose = _value(byMetric['glucose']);
     return Row(
-      children: const [
-        Expanded(child: _SnapshotCard(icon: Icons.favorite_outline, iconColor: Color(0xFF4B1FBF), value: '72', unit: 'bpm', label: 'Heart rate', dotColor: Color(0xFF4ADE80))),
-        SizedBox(width: 10),
-        Expanded(child: _SnapshotCard(icon: Icons.water_drop_outlined, iconColor: Color(0xFF4B1FBF), value: '98', unit: '%', label: 'SpO₂', dotColor: Color(0xFF4ADE80), unitSubscript: true)),
-        SizedBox(width: 10),
-        Expanded(child: _SnapshotCard(icon: Icons.opacity_outlined, iconColor: Color(0xFF4B1FBF), value: '132', unit: 'mg/dL', label: 'Glucose', dotColor: Color(0xFFF59E0B))),
+      children: [
+        Expanded(
+          child: _SnapshotCard(
+            icon: Icons.favorite_outline,
+            iconColor: const Color(0xFF4B1FBF),
+            value: heartRate,
+            unit: 'bpm',
+            label: 'Heart rate',
+            dotColor: const Color(0xFF4ADE80),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _SnapshotCard(
+            icon: Icons.water_drop_outlined,
+            iconColor: const Color(0xFF4B1FBF),
+            value: spo2,
+            unit: '%',
+            label: 'SpO2',
+            caption: spo2Stale ? 'Not updated' : null,
+            dotColor: spo2 == '--'
+                ? const Color(0xFF9CA3AF)
+                : spo2Stale
+                ? const Color(0xFFF59E0B)
+                : const Color(0xFF4ADE80),
+            unitSubscript: true,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _SnapshotCard(
+            icon: Icons.opacity_outlined,
+            iconColor: const Color(0xFF4B1FBF),
+            value: glucose,
+            unit: 'mg/dL',
+            label: 'Glucose',
+            dotColor: const Color(0xFFF59E0B),
+          ),
+        ),
       ],
     );
+  }
+
+  String _value(Map<String, dynamic>? reading) {
+    final raw = reading?['value'];
+    if (raw is num) return raw.toStringAsFixed(0);
+    return '--';
+  }
+
+  bool _isStale(Map<String, dynamic>? reading) {
+    final recordedAt = DateTime.tryParse(
+      reading?['recorded_at']?.toString() ?? '',
+    );
+    if (recordedAt == null) return false;
+    return DateTime.now().toUtc().difference(recordedAt.toUtc()) >
+        const Duration(hours: 24);
   }
 }
 
@@ -451,6 +735,7 @@ class _SnapshotCard extends StatelessWidget {
   final String value;
   final String unit;
   final String label;
+  final String? caption;
   final Color dotColor;
   final bool unitSubscript;
 
@@ -460,6 +745,7 @@ class _SnapshotCard extends StatelessWidget {
     required this.value,
     required this.unit,
     required this.label,
+    this.caption,
     required this.dotColor,
     this.unitSubscript = false,
   });
@@ -471,7 +757,13 @@ class _SnapshotCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,7 +775,10 @@ class _SnapshotCard extends StatelessWidget {
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
               ),
             ],
           ),
@@ -491,17 +786,35 @@ class _SnapshotCard extends StatelessWidget {
           RichText(
             text: TextSpan(
               text: value,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1A1A2E),
+              ),
               children: [
                 TextSpan(
-                  text: ' $unit',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Color(0xFF9CA3AF)),
+                  text: value == '--' ? '' : ' $unit',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w400,
+                    color: Color(0xFF9CA3AF),
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+          ),
+          if (caption != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              caption!,
+              style: const TextStyle(fontSize: 11, color: Color(0xFFF59E0B)),
+            ),
+          ],
         ],
       ),
     );
@@ -531,7 +844,8 @@ class _BottomNav extends StatelessWidget {
           final item = entry.value;
           return GestureDetector(
             onTap: () {
-              if (i == 1) { // Doctors
+              if (i == 1) {
+                // Doctors
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(builder: (_) => const DoctorsScreen()),
@@ -541,7 +855,11 @@ class _BottomNav extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(item.$1, color: item.$3 ? _brand : const Color(0xFF9CA3AF), size: 24),
+                Icon(
+                  item.$1,
+                  color: item.$3 ? _brand : const Color(0xFF9CA3AF),
+                  size: 24,
+                ),
                 const SizedBox(height: 4),
                 Text(
                   item.$2,

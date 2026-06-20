@@ -29,7 +29,11 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _sendCode() async {
     final value = _controller.text.trim();
     if (value.isEmpty) return;
-    setState(() { _loading = true; _error = null; });
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       await AuthService.instance.sendOtp('+91$value');
       if (!mounted) return;
@@ -155,7 +159,10 @@ class _SignInScreenState extends State<SignInScreen> {
                               ),
                             ),
                           ),
-                          prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 0,
+                            minHeight: 0,
+                          ),
                           filled: true,
                           fillColor: const Color(0xFFF5F4FA),
                           border: OutlineInputBorder(
@@ -168,9 +175,15 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: _brand, width: 1.5),
+                            borderSide: const BorderSide(
+                              color: _brand,
+                              width: 1.5,
+                            ),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
                         ),
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
@@ -179,7 +192,13 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 8),
-                        Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                        Text(
+                          _error!,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 13,
+                          ),
+                        ),
                       ],
                       const SizedBox(height: 14),
                       SizedBox(
@@ -198,7 +217,10 @@ class _SignInScreenState extends State<SignInScreen> {
                               ? const SizedBox(
                                   height: 22,
                                   width: 22,
-                                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -212,7 +234,11 @@ class _SignInScreenState extends State<SignInScreen> {
                                       ),
                                     ),
                                     SizedBox(width: 8),
-                                    Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                                    Icon(
+                                      Icons.arrow_forward,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
                                   ],
                                 ),
                         ),
@@ -223,13 +249,18 @@ class _SignInScreenState extends State<SignInScreen> {
                           behavior: HitTestBehavior.opaque,
                           onTap: () => Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => const EmailScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const EmailScreen(),
+                            ),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: RichText(
                               text: const TextSpan(
-                                style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Color(0xFF6B7280),
+                                ),
                                 children: [
                                   TextSpan(text: 'Use '),
                                   TextSpan(
@@ -254,7 +285,11 @@ class _SignInScreenState extends State<SignInScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.lock_outline, size: 13, color: Colors.white.withOpacity(0.6)),
+                      Icon(
+                        Icons.lock_outline,
+                        size: 13,
+                        color: Colors.white.withOpacity(0.6),
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'Protected · end-to-end encrypted',
@@ -276,13 +311,13 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Widget _arc(double size) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: _arcColor, width: 1.5),
-        ),
-      );
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: _arcColor, width: 1.5),
+    ),
+  );
 }
 
 class _Logo extends StatelessWidget {
@@ -340,7 +375,10 @@ class _CirclePainter extends CustomPainter {
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(
-      Rect.fromCircle(center: Offset(size.width * 0.38, size.height * 0.38), radius: r * 0.45),
+      Rect.fromCircle(
+        center: Offset(size.width * 0.38, size.height * 0.38),
+        radius: r * 0.45,
+      ),
       3.2,
       2.2,
       false,

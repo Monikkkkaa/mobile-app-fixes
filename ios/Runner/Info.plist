@@ -49,6 +49,19 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>wearables_periodic_sync</string>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Hundred Plus reads your health data to sync vitals for care monitoring and alerts.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Hundred Plus may write health data only when a feature explicitly asks you to do so.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
