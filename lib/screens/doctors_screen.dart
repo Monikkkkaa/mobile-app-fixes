@@ -406,81 +406,11 @@ class _DoctorCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                    if (doctor.mobile != null && doctor.mobile!.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.phone_outlined,
-                              size: 12,
-                              color: Color(0xFF9CA3AF),
-                            ),
-                            const SizedBox(width: 2),
-                            Expanded(
-                              child: Text(
-                                doctor.mobile!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF9CA3AF),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: doctor.available
-                          ? const Color(0xFFECFDF5)
-                          : const Color(0xFFFFF7ED),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          doctor.available ? Icons.circle : Icons.access_time,
-                          size: 8,
-                          color: doctor.available
-                              ? const Color(0xFF10B981)
-                              : const Color(0xFFF59E0B),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          doctor.available ? 'Available' : 'Busy',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: doctor.available
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFFF59E0B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    doctor.nextSlot,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF9CA3AF),
-                    ),
-                  ),
-                ],
-              ),
+
             ],
           ),
           const SizedBox(height: 12),
@@ -521,12 +451,6 @@ class _DoctorCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              ...doctor.tags.map(
-                (t) => Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: _TagChip(tag: t),
-                ),
-              ),
               const Spacer(),
               SizedBox(
                 height: 36,
@@ -544,25 +468,29 @@ class _DoctorCard extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_month_outlined,
-                        size: 14,
-                        color: Colors.white,
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        'Request Appointment',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(
+                          Icons.calendar_month_outlined,
+                          size: 14,
                           color: Colors.white,
                         ),
-                      ),
-                    ],
+                        SizedBox(width: 6),
+                        Text(
+                          'Request Appointment',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -589,6 +517,7 @@ class _RequestAppointmentSheetState extends State<_RequestAppointmentSheet> {
   final _formKey = GlobalKey<FormState>();
   final _issueController = TextEditingController();
   final _descriptionController = TextEditingController();
+  String _appointmentType = 'Online';
   bool _isSubmitting = false;
 
   @override
@@ -610,6 +539,7 @@ class _RequestAppointmentSheetState extends State<_RequestAppointmentSheet> {
         'doctor_id': widget.doctor.doctorUserId ?? '',
         'patient_issue': _issueController.text.trim(),
         'description': _descriptionController.text.trim(),
+        'appointment_type': _appointmentType,
       }, token: AuthService.instance.accessToken);
 
       if (mounted) {
@@ -827,6 +757,60 @@ class _RequestAppointmentSheetState extends State<_RequestAppointmentSheet> {
                 }
                 return null;
               },
+            ),
+            const SizedBox(height: 16),
+            // Appointment type field
+            const Text(
+              'Appointment Type',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF374151),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _appointmentType,
+                  isExpanded: true,
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF6B7280)),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF1A1A2E),
+                    fontFamily: 'Inter',
+                  ),
+                  onChanged: (v) => setState(() => _appointmentType = v!),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'Online',
+                      child: Row(
+                        children: [
+                          Icon(Icons.videocam_outlined, size: 16, color: Color(0xFF2D1B8E)),
+                          SizedBox(width: 8),
+                          Text('Online'),
+                        ],
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'In-Person',
+                      child: Row(
+                        children: [
+                          Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF2D1B8E)),
+                          SizedBox(width: 8),
+                          Text('In-Person'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             // Description field

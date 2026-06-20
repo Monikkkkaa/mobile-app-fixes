@@ -96,9 +96,9 @@ class _OtpScreenState extends State<OtpScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 16),
-                  const Text(
-                    'Verify your number',
-                    style: TextStyle(
+                  Text(
+                    widget.isEmail ? 'Verify your email' : 'Verify your number',
+                    style: const TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF1A1A2E),
@@ -111,10 +111,16 @@ class _OtpScreenState extends State<OtpScreen> {
                       children: [
                         const TextSpan(text: 'Enter the 6-digit code sent to '),
                         TextSpan(
-                          text: '+91 ${widget.phoneNumber}',
+                          text: widget.isEmail
+                              ? widget.phoneNumber
+                              : '+91 ${widget.phoneNumber}',
                           style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1A1A2E)),
                         ),
-                        const TextSpan(text: '\nvia SMS & WhatsApp.'),
+                        TextSpan(
+                          text: widget.isEmail
+                              ? '\nvia email.'
+                              : '\nvia SMS & WhatsApp.',
+                        ),
                       ],
                     ),
                   ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
 import 'email_screen.dart';
@@ -100,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Color(0xFF1A1A2E),
                             ),
                             decoration: InputDecoration(
-                              hintText: '98765 43211',
+                            hintText: '98765 43210',
                               hintStyle: const TextStyle(
                                 color: Color(0xFFBBB6CC),
                                 fontSize: 18,
@@ -125,6 +126,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 vertical: 16,
                               ),
                             ),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
+                            ],
                           ),
                         ),
                       ],
@@ -182,7 +187,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 _error = null;
                               });
                               try {
-                                await AuthService.instance.sendOtp(phone);
+                                await AuthService.instance.sendOtp('+91${phone}');
                                 if (!mounted) return;
                                 Navigator.push(
                                   context,

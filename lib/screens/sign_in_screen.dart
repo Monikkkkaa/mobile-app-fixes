@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
 import 'email_screen.dart';
@@ -30,7 +31,7 @@ class _SignInScreenState extends State<SignInScreen> {
     if (value.isEmpty) return;
     setState(() { _loading = true; _error = null; });
     try {
-      await AuthService.instance.sendOtp(value);
+      await AuthService.instance.sendOtp('+91$value');
       if (!mounted) return;
       Navigator.push(
         context,
@@ -137,14 +138,22 @@ class _SignInScreenState extends State<SignInScreen> {
                           color: Color(0xFF1A1A2E),
                         ),
                         decoration: InputDecoration(
-                          hintText: '+91 98765 43210',
+                          hintText: '98765 43210',
                           hintStyle: const TextStyle(
                             color: Color(0xFFBBB6CC),
                             fontSize: 17,
                           ),
-                          prefixIcon: Padding(
+                          prefixIcon: Container(
                             padding: const EdgeInsets.only(left: 14, right: 10),
-                            child: Icon(Icons.phone_outlined, color: Color(0xFF9CA3AF), size: 20),
+                            alignment: Alignment.center,
+                            child: const Text(
+                              '+91',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF1A1A2E),
+                              ),
+                            ),
                           ),
                           prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
                           filled: true,
@@ -163,6 +172,10 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                         ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 8),
