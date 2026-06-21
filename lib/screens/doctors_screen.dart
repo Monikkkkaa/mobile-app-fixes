@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
+import 'apps_screen.dart';
 import 'profile_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointment_detail_screen.dart';
@@ -9,7 +10,9 @@ import 'appointment_detail_screen.dart';
 const _brand = Color(0xFF2D1B8E);
 
 class DoctorsScreen extends StatefulWidget {
-  const DoctorsScreen({super.key});
+  final int initialTab;
+
+  const DoctorsScreen({super.key, this.initialTab = 1});
 
   @override
   State<DoctorsScreen> createState() => _DoctorsScreenState();
@@ -32,6 +35,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedTab = widget.initialTab;
     _fetchDoctors();
   }
 
@@ -109,7 +113,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: _selectedTab == 3
+              child: _selectedTab == 4
                   ? const ProfileScreen()
                   : _selectedTab == 2
                   ? const _ScheduleScreen()
@@ -275,6 +279,15 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                  );
+                } else if (i == 1) {
+                  setState(() => _selectedTab = i);
+                } else if (i == 2) {
+                  setState(() => _selectedTab = i);
+                } else if (i == 3) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AppsScreen()),
                   );
                 } else {
                   setState(() => _selectedTab = i);
@@ -977,6 +990,7 @@ class _BottomNav extends StatelessWidget {
       (Icons.home_outlined, 'Home'),
       (Icons.bookmark_outlined, 'Doctors'),
       (Icons.calendar_today_outlined, 'Schedule'),
+      (Icons.work_outline, 'Apps'),
       (Icons.person_outline, 'Profile'),
     ];
 
@@ -994,7 +1008,7 @@ class _BottomNav extends StatelessWidget {
             onTap: () => onTap(i),
             behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1004,12 +1018,19 @@ class _BottomNav extends StatelessWidget {
                     color: selected ? _brand : const Color(0xFF9CA3AF),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    items[i].$2,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                      color: selected ? _brand : const Color(0xFF9CA3AF),
+                  SizedBox(
+                    width: 64,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        items[i].$2,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                          color: selected ? _brand : const Color(0xFF9CA3AF),
+                        ),
+                      ),
                     ),
                   ),
                 ],

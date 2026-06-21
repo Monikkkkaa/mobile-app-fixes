@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'apps_screen.dart';
 import 'care_plan_screen.dart';
 import 'doctors_screen.dart';
 
@@ -515,6 +516,7 @@ class _BottomNav extends StatelessWidget {
       (Icons.home_outlined, 'Home', true),
       (Icons.bookmark_outlined, 'Doctors', false),
       (Icons.calendar_today_outlined, 'Schedule', false),
+      (Icons.work_outline, 'Apps', false),
       (Icons.person_outline, 'Profile', false),
     ];
 
@@ -531,10 +533,29 @@ class _BottomNav extends StatelessWidget {
           final item = entry.value;
           return GestureDetector(
             onTap: () {
-              if (i == 1) { // Doctors
+              if (i == 1) {
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(builder: (_) => const DoctorsScreen()),
+                );
+              } else if (i == 2) {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DoctorsScreen(initialTab: 2),
+                  ),
+                );
+              } else if (i == 3) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AppsScreen()),
+                );
+              } else if (i == 4) {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DoctorsScreen(initialTab: 4),
+                  ),
                 );
               }
             },
@@ -543,12 +564,19 @@ class _BottomNav extends StatelessWidget {
               children: [
                 Icon(item.$1, color: item.$3 ? _brand : const Color(0xFF9CA3AF), size: 24),
                 const SizedBox(height: 4),
-                Text(
-                  item.$2,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: item.$3 ? FontWeight.w700 : FontWeight.w400,
-                    color: item.$3 ? _brand : const Color(0xFF9CA3AF),
+                SizedBox(
+                  width: 64,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      item.$2,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: item.$3 ? FontWeight.w700 : FontWeight.w400,
+                        color: item.$3 ? _brand : const Color(0xFF9CA3AF),
+                      ),
+                    ),
                   ),
                 ),
               ],
