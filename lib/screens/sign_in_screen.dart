@@ -147,21 +147,18 @@ class _SignInScreenState extends State<SignInScreen> {
                             color: Color(0xFFBBB6CC),
                             fontSize: 17,
                           ),
-                          prefixIcon: Container(
-                            padding: const EdgeInsets.only(left: 14, right: 10),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              '+91',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF1A1A2E),
+                          prefixIcon: const SizedBox(
+                            width: 56,
+                            child: Center(
+                              child: Text(
+                                '+91',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1A1A2E),
+                                ),
                               ),
                             ),
-                          ),
-                          prefixIconConstraints: const BoxConstraints(
-                            minWidth: 0,
-                            minHeight: 0,
                           ),
                           filled: true,
                           fillColor: const Color(0xFFF5F4FA),
