@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
-import 'profile_screen.dart';
+import 'wearable_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _bg = Color(0xFFF8F7FB);
@@ -26,13 +26,25 @@ class _AppsScreenState extends State<AppsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: _selectedIndex == 4
-                  ? const ProfileScreen()
-                  : ListView(
+              child: ListView(
                       padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
-                      children: const [
-                        _Header(),
-                        SizedBox(height: 18),
+                      children: [
+                        const _Header(),
+                        const SizedBox(height: 18),
+                        _ServiceTile(
+                          icon: Icons.watch_outlined,
+                          iconColor: const Color(0xFF8B5CF6),
+                          iconBg: const Color(0xFFF0EAFF),
+                          title: 'Wearables',
+                          subtitle: 'Apple Watch · vitals synced',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const WearableScreen(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         _ServiceTile(
                           icon: Icons.eco_outlined,
                           iconColor: Color(0xFF10B981),
@@ -148,6 +160,7 @@ class _ServiceTile extends StatelessWidget {
   final Color iconBg;
   final String title;
   final String subtitle;
+  final VoidCallback? onTap;
 
   const _ServiceTile({
     required this.icon,
@@ -155,62 +168,67 @@ class _ServiceTile extends StatelessWidget {
     required this.iconBg,
     required this.title,
     required this.subtitle,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEDEDF2)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(13),
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFEDEDF2)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
-            child: Icon(icon, color: iconColor, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: _ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFF8E8A9D),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: iconColor, size: 22),
             ),
-          ),
-          const Icon(Icons.chevron_right, color: Color(0xFFD1D5DB), size: 22),
-        ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: Color(0xFF8E8A9D),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Color(0xFFD1D5DB), size: 22),
+          ],
+        ),
       ),
     );
   }
@@ -404,10 +422,9 @@ class _BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       (Icons.home_outlined, 'Home'),
-      (Icons.bookmark_outlined, 'Doctors'),
+      (Icons.event_available_outlined, 'Appointments'),
       (Icons.calendar_today_outlined, 'Schedule'),
-      (Icons.work_outline, 'Apps'),
-      (Icons.person_outline, 'Profile'),
+      (Icons.work_outline, 'Services'),
     ];
 
     return Container(

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'apps_screen.dart';
 import 'care_plan_screen.dart';
 import 'doctors_screen.dart';
+import 'notification_screen.dart';
+import 'profile_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _brandLight = Color(0xFFEDE9FF);
@@ -20,30 +22,26 @@ class DashboardScreen extends StatelessWidget {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _Header(userName: userName),
-                    const SizedBox(height: 20),
-                    _CareManagerCard(),
-                    const SizedBox(height: 20),
-                    _QuickActions(),
-                    const SizedBox(height: 24),
-                    const Text(
-                      'Next appointment',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
-                    ),
                     const SizedBox(height: 12),
-                    _AppointmentCard(),
-                    const SizedBox(height: 24),
+                    const _CareManagerStrip(),
+                    const SizedBox(height: 18),
+                    const _CuratedHeader(),
+                    const SizedBox(height: 12),
+                    const _CuratedServices(),
+                    const SizedBox(height: 20),
+                    const _NewlyLaunchedSection(),
+                    const SizedBox(height: 18),
                     const Text(
                       'Health snapshot',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E)),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF1A1A2E)),
                     ),
                     const SizedBox(height: 12),
-                    _HealthSnapshot(),
-                    const SizedBox(height: 20),
+                    const _CompactHealthSnapshot(),
                   ],
                 ),
               ),
@@ -69,6 +67,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
@@ -76,11 +75,11 @@ class _Header extends StatelessWidget {
             children: [
               const Text(
                 'Good morning,',
-                style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                style: TextStyle(fontSize: 12, color: Color(0xFF8A8798), fontWeight: FontWeight.w600),
               ),
               Text(
                 userName,
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1A1A2E), height: 1.1),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1A1A2E), height: 1.05),
               ),
             ],
           ),
@@ -88,30 +87,549 @@ class _Header extends StatelessWidget {
         Stack(
           children: [
             IconButton(
-              icon: const Icon(Icons.notifications_outlined, color: Color(0xFF1A1A2E), size: 26),
-              onPressed: () {},
+              icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF1A1A2E), size: 24),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationScreen()),
+              ),
+              visualDensity: VisualDensity.compact,
             ),
             Positioned(
-              top: 10,
-              right: 10,
+              top: 8,
+              right: 9,
               child: Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
               ),
             ),
           ],
         ),
-        const SizedBox(width: 4),
-        CircleAvatar(
-          radius: 20,
-          backgroundColor: _brandLight,
-          child: Text(
-            _initials,
-            style: const TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 14),
+        const SizedBox(width: 2),
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const Scaffold(
+                backgroundColor: Color(0xFFF8F8FB),
+                appBar: _ProfileAppBar(),
+                body: SafeArea(child: ProfileScreen()),
+              ),
+            ),
+          ),
+          child: CircleAvatar(
+            radius: 19,
+            backgroundColor: _brandLight,
+            child: Text(
+              _initials,
+              style: const TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 14),
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _ProfileAppBar();
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      foregroundColor: const Color(0xFF1A1A2E),
+    );
+  }
+}
+
+class _CareManagerStrip extends StatelessWidget {
+  const _CareManagerStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 72,
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: _brand,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          const CircleAvatar(
+            radius: 22,
+            backgroundColor: Color(0xFFE8D5F5),
+            child: Text(
+              'AP',
+              style: TextStyle(color: _brand, fontWeight: FontWeight.w900, fontSize: 14),
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'YOUR CARE MANAGER',
+                  style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Amit Patel',
+                  style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
+                ),
+              ],
+            ),
+          ),
+          _RoundActionButton(icon: Icons.phone_outlined, onTap: () {}),
+          const SizedBox(width: 8),
+          _RoundActionButton(icon: Icons.chat_bubble_outline, onTap: () {}),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoundActionButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _RoundActionButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.16),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: Colors.white, size: 19),
+      ),
+    );
+  }
+}
+
+class _CuratedHeader extends StatelessWidget {
+  const _CuratedHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: const [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'CURATED FOR YOU',
+                style: TextStyle(color: _brand, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+              ),
+              SizedBox(height: 3),
+              Text(
+                'Health Services',
+                style: TextStyle(color: Color(0xFF1A1A2E), fontSize: 16, fontWeight: FontWeight.w900),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          'Browse all >',
+          style: TextStyle(color: _brand, fontSize: 10, fontWeight: FontWeight.w900),
+        ),
+      ],
+    );
+  }
+}
+
+class _CuratedServices extends StatelessWidget {
+  const _CuratedServices();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 218,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: const [
+          _ServiceCard(
+            badge: 'Featured',
+            badgeColor: _brand,
+            tag: 'lab · blood sample',
+            category: 'Labs',
+            categoryIcon: Icons.science_outlined,
+            title: 'HbA1c Blood Test',
+            description: 'The gold standard for blood-sugar tracking',
+            footer: 'Arranged for you',
+          ),
+          SizedBox(width: 12),
+          _ServiceCard(
+            badge: 'Recommended',
+            badgeColor: Color(0xFF10B981),
+            tag: 'preventive',
+            category: 'Preventive',
+            categoryIcon: Icons.verified_outlined,
+            title: 'Executive Full-Body Screening',
+            description: '70+ parameters · doctor review',
+            footer: 'Included in your plan',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceCard extends StatelessWidget {
+  final String badge;
+  final Color badgeColor;
+  final String tag;
+  final String category;
+  final IconData categoryIcon;
+  final String title;
+  final String description;
+  final String footer;
+
+  const _ServiceCard({
+    required this.badge,
+    required this.badgeColor,
+    required this.tag,
+    required this.category,
+    required this.categoryIcon,
+    required this.title,
+    required this.description,
+    required this.footer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 216,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFEDEDF2)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 12, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 76,
+            child: Stack(
+              children: [
+                const Positioned.fill(child: _DiagonalPattern()),
+                Positioned(
+                  left: 10,
+                  top: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(color: badgeColor, borderRadius: BorderRadius.circular(99)),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: Text(
+                    tag,
+                    style: const TextStyle(color: _brand, fontSize: 9, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(8)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(categoryIcon, color: const Color(0xFF3B82F6), size: 12),
+                      const SizedBox(width: 4),
+                      Text(
+                        category,
+                        style: const TextStyle(color: Color(0xFF3B82F6), fontSize: 9, fontWeight: FontWeight.w900),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF1A1A2E), fontSize: 14, fontWeight: FontWeight.w900, height: 1.15),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF6B7280), fontSize: 10, fontWeight: FontWeight.w600, height: 1.25),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: BoxDecoration(color: const Color(0xFFF5F3FF), borderRadius: BorderRadius.circular(99)),
+                      child: Text(
+                        footer,
+                        style: const TextStyle(color: Color(0xFF6D58C8), fontSize: 9, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    const Spacer(),
+                    const Icon(Icons.arrow_forward_rounded, color: _brand, size: 16),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiagonalPattern extends StatelessWidget {
+  const _DiagonalPattern();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(painter: _DiagonalPainter());
+  }
+}
+
+class _DiagonalPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF2EAFE));
+    final paint = Paint()
+      ..color = Colors.white.withOpacity(0.5)
+      ..strokeWidth = 8;
+    for (double x = -size.height; x < size.width + size.height; x += 22) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _NewlyLaunchedSection extends StatelessWidget {
+  const _NewlyLaunchedSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFEDEDF2)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 12, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        children: const [
+          _NewlyLaunchedHeader(),
+          _LaunchRow(
+            icon: Icons.restaurant_outlined,
+            iconColor: Color(0xFF059669),
+            iconBg: Color(0xFFE7F8EF),
+            title: 'Personalised Nutrition Program',
+            subtitle: '12-week guided plan with a dietitian',
+          ),
+          Divider(height: 1, color: Color(0xFFF0EFF5), indent: 64),
+          _LaunchRow(
+            icon: Icons.favorite_border,
+            iconColor: Color(0xFFC026D3),
+            iconBg: Color(0xFFFCE7F3),
+            title: 'Therapy & Counselling',
+            subtitle: 'Confidential sessions with licensed professionals',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NewlyLaunchedHeader extends StatelessWidget {
+  const _NewlyLaunchedHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      color: const Color(0xFF17131F),
+      child: Row(
+        children: const [
+          Icon(Icons.auto_awesome, color: Colors.white, size: 14),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Newly launched',
+              style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
+            ),
+          ),
+          Text(
+            '2 services',
+            style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LaunchRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBg;
+  final String title;
+  final String subtitle;
+
+  const _LaunchRow({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBg,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: iconColor, size: 19),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF1A1A2E), fontSize: 13, fontWeight: FontWeight.w900, height: 1.15),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF8A8798), fontSize: 10, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: Color(0xFFD1D5DB), size: 20),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactHealthSnapshot extends StatelessWidget {
+  const _CompactHealthSnapshot();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: const [
+        Expanded(child: _CompactMetric(icon: Icons.favorite_border, value: '72', unit: 'bpm', label: 'Heart rate', dotColor: Color(0xFF10B981))),
+        SizedBox(width: 10),
+        Expanded(child: _CompactMetric(icon: Icons.water_drop_outlined, value: '132', unit: 'mg/dL', label: 'Glucose', dotColor: Color(0xFFD18B00))),
+        SizedBox(width: 10),
+        Expanded(child: _CompactMetric(icon: Icons.monitor_heart_outlined, value: '98', unit: '%', label: 'SpO2', dotColor: Color(0xFF10B981))),
+      ],
+    );
+  }
+}
+
+class _CompactMetric extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String unit;
+  final String label;
+  final Color dotColor;
+
+  const _CompactMetric({
+    required this.icon,
+    required this.value,
+    required this.unit,
+    required this.label,
+    required this.dotColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 86,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFEDEDF2)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 3))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: _brand, size: 15),
+              const Spacer(),
+              Container(width: 6, height: 6, decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle)),
+            ],
+          ),
+          const Spacer(),
+          RichText(
+            text: TextSpan(
+              text: value,
+              style: const TextStyle(color: Color(0xFF1A1A2E), fontSize: 20, fontWeight: FontWeight.w900, height: 1),
+              children: [
+                TextSpan(
+                  text: ' $unit',
+                  style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 8, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFF8A8798), fontSize: 9, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -514,10 +1032,9 @@ class _BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       (Icons.home_outlined, 'Home', true),
-      (Icons.bookmark_outlined, 'Doctors', false),
+      (Icons.event_available_outlined, 'Appointments', false),
       (Icons.calendar_today_outlined, 'Schedule', false),
-      (Icons.work_outline, 'Apps', false),
-      (Icons.person_outline, 'Profile', false),
+      (Icons.work_outline, 'Services', false),
     ];
 
     return Container(
@@ -549,13 +1066,6 @@ class _BottomNav extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const AppsScreen()),
-                );
-              } else if (i == 4) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const DoctorsScreen(initialTab: 4),
-                  ),
                 );
               }
             },

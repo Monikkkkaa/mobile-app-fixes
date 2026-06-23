@@ -39,6 +39,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     _fetchDoctors();
   }
 
+  void _openProfile() => setState(() => _selectedTab = 4);
+
   Future<void> _fetchDoctors() async {
     try {
       final data = await ApiClient.instance.get(
@@ -116,7 +118,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
               child: _selectedTab == 4
                   ? const ProfileScreen()
                   : _selectedTab == 2
-                  ? const _ScheduleScreen()
+                  ? _ScheduleScreen(onProfileTap: _openProfile)
                   : CustomScrollView(
                       slivers: [
                         SliverToBoxAdapter(
@@ -125,14 +127,22 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'Find Your\nSpecialist',
-                                  style: TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF1A1A2E),
-                                    height: 1.15,
-                                  ),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Expanded(
+                                      child: Text(
+                                        'Find Your\nSpecialist',
+                                        style: TextStyle(
+                                          fontSize: 30,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF1A1A2E),
+                                          height: 1.15,
+                                        ),
+                                      ),
+                                    ),
+                                    _ProfileIconButton(onTap: _openProfile),
+                                  ],
                                 ),
                                 const SizedBox(height: 6),
                                 const Text(
@@ -988,10 +998,9 @@ class _BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       (Icons.home_outlined, 'Home'),
-      (Icons.bookmark_outlined, 'Doctors'),
+      (Icons.event_available_outlined, 'Appointments'),
       (Icons.calendar_today_outlined, 'Schedule'),
-      (Icons.work_outline, 'Apps'),
-      (Icons.person_outline, 'Profile'),
+      (Icons.work_outline, 'Services'),
     ];
 
     return Container(
@@ -1038,6 +1047,44 @@ class _BottomNav extends StatelessWidget {
             ),
           );
         }),
+      ),
+    );
+  }
+}
+
+class _ProfileIconButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _ProfileIconButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = AuthService.instance.userName;
+    final initials = name.trim().isEmpty
+        ? 'U'
+        : name
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((part) => part.isNotEmpty)
+            .take(2)
+            .map((part) => part[0])
+            .join()
+            .toUpperCase();
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: CircleAvatar(
+        radius: 20,
+        backgroundColor: const Color(0xFFEDE9FF),
+        child: Text(
+          initials,
+          style: const TextStyle(
+            color: _brand,
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
       ),
     );
   }
@@ -1119,7 +1166,9 @@ class _AppointmentRequest {
 // ─── Schedule Screen ──────────────────────────────────────────────────────────
 
 class _ScheduleScreen extends StatefulWidget {
-  const _ScheduleScreen();
+  final VoidCallback onProfileTap;
+
+  const _ScheduleScreen({required this.onProfileTap});
 
   @override
   State<_ScheduleScreen> createState() => _ScheduleScreenState();
@@ -1225,6 +1274,8 @@ class _ScheduleScreenState extends State<_ScheduleScreen> {
                 ),
               ),
               // Refresh button
+              _ProfileIconButton(onTap: widget.onProfileTap),
+              const SizedBox(width: 10),
               GestureDetector(
                 onTap: _fetchRequests,
                 child: Container(
