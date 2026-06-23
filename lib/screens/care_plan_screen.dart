@@ -225,8 +225,16 @@ class _PlansTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(plan['title']?.toString() ?? 'Care plan', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1A1A2E))),
-              const SizedBox(height: 6),
-              Text(type, style: const TextStyle(fontSize: 13, color: _brand, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _Badge(label: type, background: _brandLight, foreground: _brand),
+                  _Badge(label: plan['status']?.toString() ?? 'active', background: const Color(0xFFE7F8EF), foreground: const Color(0xFF15803D)),
+                  if (plan['review_due_date'] != null) _Badge(label: 'Review ${_shortDate(plan['review_due_date'])}', background: const Color(0xFFFFF7ED), foreground: const Color(0xFFC2410C)),
+                ],
+              ),
               const SizedBox(height: 12),
               Text(plan['patient_summary']?.toString().isNotEmpty == true ? plan['patient_summary'].toString() : 'Your care team is preparing this plan.', style: const TextStyle(color: Color(0xFF6B7280), height: 1.4)),
             ],
@@ -269,6 +277,20 @@ class _ProgressTab extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Badge extends StatelessWidget {
+  final String label;
+  final Color background;
+  final Color foreground;
+  const _Badge({required this.label, required this.background, required this.foreground});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
+        child: Text(label, style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w800)),
+      );
 }
 
 class _ErrorState extends StatelessWidget {
@@ -321,4 +343,10 @@ String _targetText(Map<String, dynamic> action) {
   final unit = action['target_unit']?.toString() ?? '';
   if (metric.isEmpty && value.isEmpty) return action['action_type']?.toString() ?? 'Care plan action';
   return '$metric $value $unit'.trim();
+}
+
+String _shortDate(dynamic value) {
+  final text = value?.toString() ?? '';
+  if (text.length < 10) return text;
+  return text.substring(0, 10);
 }
