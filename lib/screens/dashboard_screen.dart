@@ -100,7 +100,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Header(userName: userName),
+                    _Header(userName: widget.userName),
                     const SizedBox(height: 12),
                     const _CareManagerStrip(),
                     const SizedBox(height: 18),
