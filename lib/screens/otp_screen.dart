@@ -11,7 +11,12 @@ class OtpScreen extends StatefulWidget {
   final String phoneNumber;
   final bool isEmail;
   final bool fromInvite;
-  const OtpScreen({super.key, required this.phoneNumber, this.isEmail = false, this.fromInvite = false});
+  const OtpScreen({
+    super.key,
+    required this.phoneNumber,
+    this.isEmail = false,
+    this.fromInvite = false,
+  });
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -86,7 +91,11 @@ class _OtpScreenState extends State<OtpScreen> {
             Padding(
               padding: const EdgeInsets.only(left: 8, top: 8),
               child: IconButton(
-                icon: const Icon(Icons.chevron_left, size: 28, color: Color(0xFF1A1A2E)),
+                icon: const Icon(
+                  Icons.chevron_left,
+                  size: 28,
+                  color: Color(0xFF1A1A2E),
+                ),
                 onPressed: () => Navigator.maybePop(context),
               ),
             ),
@@ -107,14 +116,21 @@ class _OtpScreenState extends State<OtpScreen> {
                   const SizedBox(height: 10),
                   RichText(
                     text: TextSpan(
-                      style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.5),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF6B7280),
+                        height: 1.5,
+                      ),
                       children: [
                         const TextSpan(text: 'Enter the 6-digit code sent to '),
                         TextSpan(
                           text: widget.isEmail
                               ? widget.phoneNumber
                               : '+91 ${widget.phoneNumber}',
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1A1A2E)),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1A1A2E),
+                          ),
                         ),
                         TextSpan(
                           text: widget.isEmail
@@ -136,7 +152,9 @@ class _OtpScreenState extends State<OtpScreen> {
                         height: 60,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: filled ? const Color(0xFFEDE9FA) : Colors.white,
+                          color: filled
+                              ? const Color(0xFFEDE9FA)
+                              : Colors.white,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: active ? _brand : Colors.transparent,
@@ -159,7 +177,10 @@ class _OtpScreenState extends State<OtpScreen> {
                   Center(
                     child: RichText(
                       text: TextSpan(
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF9CA3AF),
+                        ),
                         children: [
                           TextSpan(
                             text: _secondsLeft > 0 ? 'Resend code in ' : '',
@@ -167,7 +188,10 @@ class _OtpScreenState extends State<OtpScreen> {
                           if (_secondsLeft > 0)
                             TextSpan(
                               text: _timerText,
-                              style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1A1A2E)),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1A1A2E),
+                              ),
                             )
                           else
                             WidgetSpan(
@@ -189,7 +213,10 @@ class _OtpScreenState extends State<OtpScreen> {
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 10),
-                    Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                    Text(
+                      _error!,
+                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                    ),
                   ],
                 ],
               ),
@@ -209,17 +236,27 @@ class _OtpScreenState extends State<OtpScreen> {
                 child: ElevatedButton(
                   onPressed: _isComplete && !_loading
                       ? () async {
-                          setState(() { _loading = true; _error = null; });
+                          final navigator = Navigator.of(context);
+                          setState(() {
+                            _loading = true;
+                            _error = null;
+                          });
                           try {
-                            await AuthService.instance.verifyOtp(_digits.join());
+                            await AuthService.instance.verifyOtp(
+                              _digits.join(),
+                            );
                             if (!mounted) return;
-                            Navigator.pushReplacement(
-                              context,
+                            navigator.pushAndRemoveUntil(
                               MaterialPageRoute(
                                 builder: (_) => widget.fromInvite
-                                    ? VerifiedScreen(name: AuthService.instance.userName)
-                                    : DashboardScreen(userName: AuthService.instance.userName),
+                                    ? VerifiedScreen(
+                                        name: AuthService.instance.userName,
+                                      )
+                                    : DashboardScreen(
+                                        userName: AuthService.instance.userName,
+                                      ),
                               ),
+                              (_) => false,
                             );
                           } on ApiException catch (e) {
                             setState(() => _error = e.message);
@@ -234,16 +271,36 @@ class _OtpScreenState extends State<OtpScreen> {
                     backgroundColor: _brand,
                     disabledBackgroundColor: const Color(0xFFBBB6CC),
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   child: _loading
-                      ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
                       : const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text('Verify', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                            Text(
+                              'Verify',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
                             SizedBox(width: 8),
-                            Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                            Icon(
+                              Icons.arrow_forward,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                           ],
                         ),
                 ),
@@ -286,7 +343,11 @@ class _Numpad extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     child: k == '<'
-                        ? const Icon(Icons.chevron_left, size: 24, color: Color(0xFF1A1A2E))
+                        ? const Icon(
+                            Icons.chevron_left,
+                            size: 24,
+                            color: Color(0xFF1A1A2E),
+                          )
                         : Text(
                             k,
                             style: const TextStyle(

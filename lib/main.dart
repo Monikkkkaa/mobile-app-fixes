@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'core/services/auth_service.dart';
+import 'core/services/wearables_service.dart';
 import 'screens/invitation_screen.dart';
 import 'screens/sign_in_screen.dart';
 
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: '.env');
+  await AuthService.instance.restoreSession();
+  await WearablesService.instance.initializeBackgroundWorker();
   runApp(const MyApp());
 }
 
