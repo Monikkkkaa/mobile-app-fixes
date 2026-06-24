@@ -37,7 +37,11 @@ class _LoginScreenState extends State<LoginScreen> {
             Padding(
               padding: const EdgeInsets.only(left: 8, top: 8),
               child: IconButton(
-                icon: const Icon(Icons.chevron_left, size: 28, color: Color(0xFF1A1A2E)),
+                icon: const Icon(
+                  Icons.chevron_left,
+                  size: 28,
+                  color: Color(0xFF1A1A2E),
+                ),
                 onPressed: () => Navigator.maybePop(context),
               ),
             ),
@@ -56,7 +60,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: const Color(0xFFEDE9FA),
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: const Icon(Icons.phone_outlined, color: _brand, size: 28),
+                      child: const Icon(
+                        Icons.phone_outlined,
+                        color: _brand,
+                        size: 28,
+                      ),
                     ),
                     const SizedBox(height: 28),
                     const Text(
@@ -101,7 +109,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Color(0xFF1A1A2E),
                             ),
                             decoration: InputDecoration(
-                            hintText: '98765 43210',
+                              hintText: '98765 43210',
                               hintStyle: const TextStyle(
                                 color: Color(0xFFBBB6CC),
                                 fontSize: 18,
@@ -119,7 +127,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: _brand, width: 1.5),
+                                borderSide: const BorderSide(
+                                  color: _brand,
+                                  width: 1.5,
+                                ),
                               ),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -137,7 +148,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 14),
                     // Info banner
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFEDE9FA),
                         borderRadius: BorderRadius.circular(10),
@@ -145,7 +159,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.verified_user_outlined, size: 18, color: _brand),
+                          const Icon(
+                            Icons.verified_user_outlined,
+                            size: 18,
+                            color: _brand,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -162,7 +180,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 10),
-                      Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                      Text(
+                        _error!,
+                        style: const TextStyle(color: Colors.red, fontSize: 13),
+                      ),
                     ],
                   ],
                 ),
@@ -182,17 +203,21 @@ class _LoginScreenState extends State<LoginScreen> {
                           : () async {
                               final phone = _phoneController.text.trim();
                               if (phone.isEmpty) return;
+                              final navigator = Navigator.of(context);
+                              FocusScope.of(context).unfocus();
                               setState(() {
                                 _loading = true;
                                 _error = null;
                               });
                               try {
-                                await AuthService.instance.sendOtp('+91${phone}');
+                                await AuthService.instance.sendOtp('+91$phone');
                                 if (!mounted) return;
-                                Navigator.push(
-                                  context,
+                                navigator.push(
                                   MaterialPageRoute(
-                                    builder: (_) => OtpScreen(phoneNumber: phone, fromInvite: true),
+                                    builder: (_) => OtpScreen(
+                                      phoneNumber: phone,
+                                      fromInvite: true,
+                                    ),
                                   ),
                                 );
                               } on ApiException catch (e) {
@@ -214,7 +239,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? const SizedBox(
                               height: 22,
                               width: 22,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
                             )
                           : const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -228,7 +256,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                                 SizedBox(width: 8),
-                                Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                                Icon(
+                                  Icons.arrow_forward,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
                               ],
                             ),
                     ),
@@ -238,11 +270,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: GestureDetector(
                       onTap: () => Navigator.pushReplacement(
                         context,
-                        MaterialPageRoute(builder: (_) => const EmailScreen(fromInvite: true)),
+                        MaterialPageRoute(
+                          builder: (_) => const EmailScreen(fromInvite: true),
+                        ),
                       ),
                       child: RichText(
                         text: const TextSpan(
-                          style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF6B7280),
+                          ),
                           children: [
                             TextSpan(text: 'Use '),
                             TextSpan(
@@ -283,8 +320,22 @@ class _CountryCodePicker extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('IN', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1A1A2E))),
-              Text('+91', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
+              Text(
+                'IN',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              Text(
+                '+91',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
             ],
           ),
           SizedBox(width: 6),

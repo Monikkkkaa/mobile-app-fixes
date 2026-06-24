@@ -1,5 +1,6 @@
 import '../config/app_config.dart';
 import '../network/api_client.dart';
+import 'secure_token_store.dart';
 
 class AuthService {
   AuthService._();
@@ -11,6 +12,7 @@ class AuthService {
 
   String? accessToken;
   String? refreshToken;
+  DateTime? expiresAt;
   Map<String, dynamic>? currentUser;
 
   /// Invitation token from the deep-link URL, set before auth begins.
@@ -81,7 +83,66 @@ class AuthService {
     );
     accessToken = res['access_token'] as String?;
     refreshToken = res['refresh_token'] as String?;
+    expiresAt = DateTime.tryParse(res['expires_at']?.toString() ?? '');
     currentUser = res['user'] as Map<String, dynamic>?;
+    await SecureTokenStore.instance.save(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      expiresAt: expiresAt,
+    );
+  }
+
+  Future<bool> restoreSession() async {
+    final session = await SecureTokenStore.instance.read();
+    accessToken = session.accessToken;
+    refreshToken = session.refreshToken;
+    expiresAt = session.expiresAt;
+    return accessToken != null && accessToken!.isNotEmpty;
+  }
+
+  Future<String?> ensureAccessToken() async {
+    if (accessToken == null || accessToken!.isEmpty) {
+      await restoreSession();
+    }
+    final now = DateTime.now().toUtc();
+    if (accessToken != null &&
+        accessToken!.isNotEmpty &&
+        expiresAt != null &&
+        expiresAt!.toUtc().isAfter(now.add(const Duration(minutes: 2)))) {
+      return accessToken;
+    }
+    if (refreshToken == null || refreshToken!.isEmpty) {
+      return accessToken;
+    }
+    Map<String, dynamic> res;
+    try {
+      res = await ApiClient.instance.post('/api/v1/refresh', {
+        'refresh_token': refreshToken,
+      });
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        await clearSession();
+        return null;
+      }
+      rethrow;
+    }
+    accessToken = res['access_token'] as String?;
+    refreshToken = res['refresh_token'] as String? ?? refreshToken;
+    expiresAt = DateTime.tryParse(res['expires_at']?.toString() ?? '');
+    await SecureTokenStore.instance.save(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      expiresAt: expiresAt,
+    );
+    return accessToken;
+  }
+
+  Future<void> clearSession() async {
+    accessToken = null;
+    refreshToken = null;
+    expiresAt = null;
+    currentUser = null;
+    await SecureTokenStore.instance.clear();
   }
 
   String get userName {
@@ -140,11 +201,7 @@ class AuthService {
     if (accessToken == null) {
       throw const ApiException(401, 'Not authenticated');
     }
-    await ApiClient.instance.put(
-      '/api/v1/profile',
-      fields,
-      token: accessToken,
-    );
+    await ApiClient.instance.put('/api/v1/profile', fields, token: accessToken);
   }
 
   Future<List<Map<String, dynamic>>> getCarePlans() async {
@@ -168,7 +225,10 @@ class AuthService {
     );
     final data = res['data'];
     if (data is List) {
-      return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      return data
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     }
     return const [];
   }
@@ -222,12 +282,19 @@ class AuthService {
     );
     final data = res['data'];
     if (data is List) {
-      return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      return data
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     }
     return const [];
   }
 
-  Future<void> logCareAction(String actionId, {String status = 'completed', String? note}) async {
+  Future<void> logCareAction(
+    String actionId, {
+    String status = 'completed',
+    String? note,
+  }) async {
     if (useMockAuth) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       return;
@@ -238,10 +305,7 @@ class AuthService {
     }
     await ApiClient.instance.post(
       '/api/v1/me/care-plan-actions/$actionId/logs',
-      {
-        'status': status,
-        if (note != null && note.isNotEmpty) 'note': note,
-      },
+      {'status': status, if (note != null && note.isNotEmpty) 'note': note},
       token: accessToken,
     );
   }
