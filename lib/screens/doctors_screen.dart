@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
+import 'apps_screen.dart';
 import 'profile_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointment_detail_screen.dart';
@@ -9,7 +10,9 @@ import 'appointment_detail_screen.dart';
 const _brand = Color(0xFF2D1B8E);
 
 class DoctorsScreen extends StatefulWidget {
-  const DoctorsScreen({super.key});
+  final int initialTab;
+
+  const DoctorsScreen({super.key, this.initialTab = 1});
 
   @override
   State<DoctorsScreen> createState() => _DoctorsScreenState();
@@ -32,8 +35,11 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedTab = widget.initialTab;
     _fetchDoctors();
   }
+
+  void _openProfile() => setState(() => _selectedTab = 4);
 
   Future<void> _fetchDoctors() async {
     try {
@@ -109,10 +115,10 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: _selectedTab == 3
+              child: _selectedTab == 4
                   ? const ProfileScreen()
                   : _selectedTab == 2
-                  ? const _ScheduleScreen()
+                  ? _ScheduleScreen(onProfileTap: _openProfile)
                   : CustomScrollView(
                       slivers: [
                         SliverToBoxAdapter(
@@ -121,14 +127,22 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'Find Your\nSpecialist',
-                                  style: TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF1A1A2E),
-                                    height: 1.15,
-                                  ),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Expanded(
+                                      child: Text(
+                                        'Find Your\nSpecialist',
+                                        style: TextStyle(
+                                          fontSize: 30,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF1A1A2E),
+                                          height: 1.15,
+                                        ),
+                                      ),
+                                    ),
+                                    _ProfileIconButton(onTap: _openProfile),
+                                  ],
                                 ),
                                 const SizedBox(height: 6),
                                 const Text(
@@ -275,6 +289,15 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                  );
+                } else if (i == 1) {
+                  setState(() => _selectedTab = i);
+                } else if (i == 2) {
+                  setState(() => _selectedTab = i);
+                } else if (i == 3) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AppsScreen()),
                   );
                 } else {
                   setState(() => _selectedTab = i);
@@ -975,9 +998,9 @@ class _BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       (Icons.home_outlined, 'Home'),
-      (Icons.bookmark_outlined, 'Doctors'),
+      (Icons.event_available_outlined, 'Appointments'),
       (Icons.calendar_today_outlined, 'Schedule'),
-      (Icons.person_outline, 'Profile'),
+      (Icons.work_outline, 'Services'),
     ];
 
     return Container(
@@ -994,7 +1017,7 @@ class _BottomNav extends StatelessWidget {
             onTap: () => onTap(i),
             behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1004,12 +1027,19 @@ class _BottomNav extends StatelessWidget {
                     color: selected ? _brand : const Color(0xFF9CA3AF),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    items[i].$2,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                      color: selected ? _brand : const Color(0xFF9CA3AF),
+                  SizedBox(
+                    width: 64,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        items[i].$2,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                          color: selected ? _brand : const Color(0xFF9CA3AF),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1017,6 +1047,44 @@ class _BottomNav extends StatelessWidget {
             ),
           );
         }),
+      ),
+    );
+  }
+}
+
+class _ProfileIconButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _ProfileIconButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = AuthService.instance.userName;
+    final initials = name.trim().isEmpty
+        ? 'U'
+        : name
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((part) => part.isNotEmpty)
+            .take(2)
+            .map((part) => part[0])
+            .join()
+            .toUpperCase();
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: CircleAvatar(
+        radius: 20,
+        backgroundColor: const Color(0xFFEDE9FF),
+        child: Text(
+          initials,
+          style: const TextStyle(
+            color: _brand,
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
       ),
     );
   }
@@ -1098,7 +1166,9 @@ class _AppointmentRequest {
 // ─── Schedule Screen ──────────────────────────────────────────────────────────
 
 class _ScheduleScreen extends StatefulWidget {
-  const _ScheduleScreen();
+  final VoidCallback onProfileTap;
+
+  const _ScheduleScreen({required this.onProfileTap});
 
   @override
   State<_ScheduleScreen> createState() => _ScheduleScreenState();
@@ -1204,6 +1274,8 @@ class _ScheduleScreenState extends State<_ScheduleScreen> {
                 ),
               ),
               // Refresh button
+              _ProfileIconButton(onTap: widget.onProfileTap),
+              const SizedBox(width: 10),
               GestureDetector(
                 onTap: _fetchRequests,
                 child: Container(
