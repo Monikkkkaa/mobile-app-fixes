@@ -1,0 +1,1578 @@
+import 'package:flutter/material.dart';
+
+const _brand = Color(0xFF4B1FBF);
+const _bg = Color(0xFFFAF9FE);
+const _ink = Color(0xFF11111A);
+const _muted = Color(0xFF828092);
+const _line = Color(0xFFE9E6F1);
+
+class ServiceDetailScreen extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String category;
+  final String badge;
+  final String heroLabel;
+  final IconData icon;
+  final Color color;
+  final Color tint;
+
+  const ServiceDetailScreen({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.category,
+    required this.badge,
+    required this.heroLabel,
+    required this.icon,
+    required this.color,
+    required this.tint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _bg,
+      body: Stack(
+        children: [
+          CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: _HeroHeader(heroLabel: heroLabel),
+              ),
+              SliverToBoxAdapter(
+                child: Transform.translate(
+                  offset: const Offset(0, -26),
+                  child: _DetailPanel(
+                    title: title,
+                    subtitle: subtitle,
+                    category: category,
+                    badge: badge,
+                    icon: icon,
+                    color: color,
+                    tint: tint,
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 92)),
+            ],
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Row(
+                children: [
+                  _CircleButton(
+                    icon: Icons.chevron_left,
+                    onTap: () => Navigator.maybePop(context),
+                  ),
+                  const Spacer(),
+                  _CircleButton(icon: Icons.favorite_border, onTap: () {}),
+                ],
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: _BottomBar(
+              title: title,
+              subtitle: subtitle,
+              category: category,
+              badge: badge,
+              icon: icon,
+              color: color,
+              tint: tint,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroHeader extends StatelessWidget {
+  final String heroLabel;
+
+  const _HeroHeader({required this.heroLabel});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 210,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _PatternPainter(),
+        child: SafeArea(
+          child: Center(
+            child: Container(
+              margin: const EdgeInsets.only(top: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.9),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                heroLabel,
+                style: const TextStyle(
+                  color: _brand,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailPanel extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String category;
+  final String badge;
+  final IconData icon;
+  final Color color;
+  final Color tint;
+
+  const _DetailPanel({
+    required this.title,
+    required this.subtitle,
+    required this.category,
+    required this.badge,
+    required this.icon,
+    required this.color,
+    required this.tint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
+      decoration: const BoxDecoration(
+        color: _bg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Transform.translate(
+            offset: const Offset(0, -10),
+            child: _TopLabel(text: badge),
+          ),
+          _CategoryBadge(
+            text: category,
+            icon: icon,
+            color: color,
+            tint: tint,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 27,
+              fontWeight: FontWeight.w900,
+              height: 1.08,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              color: _muted,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Row(
+            children: [
+              Expanded(
+                child: _InfoCard(
+                  icon: Icons.payments_outlined,
+                  title: 'Pricing',
+                  value: 'Included in your plan',
+                ),
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: _InfoCard(
+                  icon: Icons.schedule_outlined,
+                  title: 'Schedule',
+                  value: 'Single visit - results in 2d',
+                ),
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: _InfoCard(
+                  icon: Icons.water_drop_outlined,
+                  title: 'Prep',
+                  value: 'Fasting required',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            _descriptionFor(title),
+            style: const TextStyle(
+              color: _muted,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 22),
+          const _SectionTitle('What\'s included'),
+          const SizedBox(height: 12),
+          ..._includedFor(title).map((item) => _CheckRow(text: item)),
+          const SizedBox(height: 22),
+          const _SectionTitle('How it\'s delivered'),
+          const SizedBox(height: 10),
+          const Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _SmallChip(icon: Icons.science_outlined, text: 'At lab'),
+              _SmallChip(icon: Icons.home_outlined, text: 'Home visit'),
+            ],
+          ),
+          const SizedBox(height: 22),
+          const _SectionTitle('Where it happens'),
+          const SizedBox(height: 12),
+          _ProviderCard(color: color, tint: tint),
+          const SizedBox(height: 10),
+          const Center(
+            child: Text(
+              'Your Care Manager selects the best-fit provider for you.',
+              style: TextStyle(
+                color: Color(0xFFA29DAC),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const _CareManagerNote(),
+        ],
+      ),
+    );
+  }
+
+  static String _descriptionFor(String title) {
+    if (title.contains('HbA1c')) {
+      return 'A focused blood-sugar tracking test arranged with a trusted diagnostic provider.';
+    }
+    if (title.contains('Wearables')) {
+      return 'Connected device setup and vitals review coordinated by your care team.';
+    }
+    if (title.contains('Home Health')) {
+      return 'Home-based clinical support arranged around your care plan and schedule.';
+    }
+    return 'A comprehensive annual health panel with a physician review.';
+  }
+
+  static List<String> _includedFor(String title) {
+    if (title.contains('Wearables')) {
+      return const [
+        'Device setup support',
+        'Vitals sync check',
+        'Care-team review',
+      ];
+    }
+    if (title.contains('Home Health')) {
+      return const [
+        'Care needs review',
+        'Provider coordination',
+        'Visit confirmation',
+      ];
+    }
+    return const [
+      'Fasting sample + ECG',
+      'Physician-reviewed report',
+      'Included in Beyond Black',
+    ];
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+
+  const _InfoCard({
+    required this.icon,
+    required this.title,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 92,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: _brand, size: 17),
+          const Spacer(),
+          Text(
+            title,
+            style: const TextStyle(
+              color: _muted,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              height: 1.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProviderCard extends StatelessWidget {
+  final Color color;
+  final Color tint;
+
+  const _ProviderCard({required this.color, required this.tint});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _line),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2E244D).withOpacity(0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: tint,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.business_outlined, color: color, size: 23),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Apollo Health Check Centre',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Mumbai',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0EAFF),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.star, color: _brand, size: 12),
+                SizedBox(width: 3),
+                Text(
+                  '4.7',
+                  style: TextStyle(
+                    color: _brand,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CareManagerNote extends StatelessWidget {
+  const _CareManagerNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1E9FF),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.health_and_safety_outlined, color: _brand, size: 18),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Your Care Manager arranges everything end-to-end. You will get a confirmation with timing and any charges before anything is booked.',
+              style: TextStyle(
+                color: Color(0xFF6E6680),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String category;
+  final String badge;
+  final IconData icon;
+  final Color color;
+  final Color tint;
+
+  const _BottomBar({
+    required this.title,
+    required this.subtitle,
+    required this.category,
+    required this.badge,
+    required this.icon,
+    required this.color,
+    required this.tint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        12,
+        18,
+        12 + MediaQuery.of(context).padding.bottom,
+      ),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: _line)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pricing',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  badge.contains('Included') ? 'Included in your plan' : badge,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _brand,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    height: 1.05,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 160,
+            height: 58,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ServiceRequestScreen(
+                      title: title,
+                      subtitle: subtitle,
+                      category: category,
+                      icon: icon,
+                      color: color,
+                      tint: tint,
+                    ),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _brand,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Request this service',
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        height: 1.05,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Icon(Icons.arrow_forward, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryBadge extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  final Color color;
+  final Color tint;
+
+  const _CategoryBadge({
+    required this.text,
+    required this.icon,
+    required this.color,
+    required this.tint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 13),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopLabel extends StatelessWidget {
+  final String text;
+
+  const _TopLabel({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFF15915D),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text == 'Arranged for you' ? 'Recommended for you' : text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckRow extends StatelessWidget {
+  final String text;
+
+  const _CheckRow({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: const BoxDecoration(
+              color: Color(0xFFDFF7E9),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.check, color: Color(0xFF1FAA62), size: 15),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Color(0xFF716D7E),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SmallChip extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _SmallChip({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF2EFF7),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: _muted, size: 13),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: const TextStyle(
+              color: Color(0xFF716D7E),
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String text;
+
+  const _SectionTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: _ink,
+        fontSize: 15,
+        fontWeight: FontWeight.w900,
+      ),
+    );
+  }
+}
+
+class _CircleButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _CircleButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: const Color(0xFF5F5B6E), size: 20),
+      ),
+    );
+  }
+}
+
+class ServiceRequestScreen extends StatefulWidget {
+  final String title;
+  final String subtitle;
+  final String category;
+  final IconData icon;
+  final Color color;
+  final Color tint;
+
+  const ServiceRequestScreen({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.category,
+    required this.icon,
+    required this.color,
+    required this.tint,
+  });
+
+  @override
+  State<ServiceRequestScreen> createState() => _ServiceRequestScreenState();
+}
+
+class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
+  int _step = 0;
+  int _memberIndex = 0;
+  int _deliveryIndex = 0;
+  int _dateIndex = 2;
+  int _timeIndex = 0;
+
+  static const _members = [
+    ('Rajesh Sharma', 'Self', 'RS', Color(0xFFE9EDFF), Color(0xFF5268C8)),
+    ('Sunita Sharma', 'Dependent', 'SS', Color(0xFFFFE9FA), Color(0xFFB767B5)),
+    ('Aarav Sharma', 'Dependent', 'AS', Color(0xFFF5E7FF), Color(0xFFB65ACD)),
+    ('Kaushalya Sharma', 'Dependent', 'KS', Color(0xFFFFECE8), Color(0xFFE36D5E)),
+  ];
+
+  static const _dates = [
+    ('Mon', '30'),
+    ('Tue', '1'),
+    ('Wed', '2'),
+    ('Thu', '3'),
+    ('Fri', '4'),
+  ];
+
+  static const _times = ['Morning', 'Afternoon', 'Evening'];
+
+  void _continue() {
+    if (_step < 3) {
+      setState(() => _step++);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Service request submitted')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _RequestHeader(
+              step: _step,
+              onBack: () {
+                if (_step == 0) {
+                  Navigator.maybePop(context);
+                } else {
+                  setState(() => _step--);
+                }
+              },
+              onClose: () => Navigator.maybePop(context),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                children: [
+                  _RequestServiceCard(
+                    title: widget.title,
+                    category: widget.category,
+                    icon: widget.icon,
+                    color: widget.color,
+                    tint: widget.tint,
+                  ),
+                  const SizedBox(height: 20),
+                  if (_step == 0) _buildMemberStep(),
+                  if (_step == 1) _buildDeliveryStep(),
+                  if (_step == 2) _buildScheduleStep(),
+                  if (_step == 3) _buildReviewStep(),
+                ],
+              ),
+            ),
+            _RequestBottomButton(
+              label: _step == 3 ? 'Submit request' : 'Continue',
+              icon: _step == 3 ? Icons.send_outlined : Icons.arrow_forward,
+              onPressed: _continue,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMemberStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _RequestTitle(
+          title: 'Who is this for?',
+          subtitle: 'Select a family member.',
+        ),
+        const SizedBox(height: 16),
+        ...List.generate(_members.length, (index) {
+          final member = _members[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _MemberOption(
+              selected: _memberIndex == index,
+              name: member.$1,
+              relation: member.$2,
+              initials: member.$3,
+              bg: member.$4,
+              fg: member.$5,
+              onTap: () => setState(() => _memberIndex = index),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildDeliveryStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _RequestTitle(
+          title: 'How would you like it?',
+          subtitle: 'Choose a delivery option for this service.',
+        ),
+        const SizedBox(height: 16),
+        _DeliveryOption(
+          selected: _deliveryIndex == 0,
+          icon: Icons.science_outlined,
+          title: 'At lab',
+          subtitle: 'Visit a partner lab near you',
+          onTap: () => setState(() => _deliveryIndex = 0),
+        ),
+        const SizedBox(height: 10),
+        _DeliveryOption(
+          selected: _deliveryIndex == 1,
+          icon: Icons.home_outlined,
+          title: 'Home visit',
+          subtitle: 'A phlebotomist collects at home',
+          onTap: () => setState(() => _deliveryIndex = 1),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildScheduleStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _RequestTitle(
+          title: 'When works best?',
+          subtitle: 'Pick a preferred day and time. Your Care Manager confirms the exact slot.',
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: List.generate(_dates.length, (index) {
+            final date = _dates[index];
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: index == _dates.length - 1 ? 0 : 8),
+                child: _DateOption(
+                  selected: _dateIndex == index,
+                  day: date.$1,
+                  date: date.$2,
+                  onTap: () => setState(() => _dateIndex = index),
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'Time of day',
+          style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: List.generate(_times.length, (index) {
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: index == _times.length - 1 ? 0 : 8),
+                child: _TimeOption(
+                  selected: _timeIndex == index,
+                  label: _times[index],
+                  onTap: () => setState(() => _timeIndex = index),
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 18),
+        const _WarningBox(),
+      ],
+    );
+  }
+
+  Widget _buildReviewStep() {
+    final member = _members[_memberIndex];
+    final delivery = _deliveryIndex == 0 ? 'At lab' : 'Home visit';
+    final date = _dates[_dateIndex];
+    final preferred = '${date.$1} ${date.$2} - ${_times[_timeIndex]}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _RequestTitle(
+          title: 'Review request',
+          subtitle: 'Confirm the details below.',
+        ),
+        const SizedBox(height: 16),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _line),
+          ),
+          child: Column(
+            children: [
+              _ReviewRow(icon: Icons.adjust_outlined, label: 'Service', value: widget.title),
+              const Divider(height: 1, color: _line),
+              _ReviewRow(icon: Icons.person_outline, label: 'For', value: member.$1),
+              const Divider(height: 1, color: _line),
+              _ReviewRow(icon: Icons.science_outlined, label: 'Delivery', value: delivery),
+              const Divider(height: 1, color: _line),
+              _ReviewRow(icon: Icons.calendar_today_outlined, label: 'Preferred', value: preferred),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Notes for your Care Manager (optional)',
+          style: TextStyle(color: Color(0xFF716D7E), fontSize: 12, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          maxLines: 4,
+          decoration: InputDecoration(
+            hintText: 'Anything we should know?',
+            hintStyle: const TextStyle(color: Color(0xFFA7A2B0), fontSize: 14),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: _line),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: _line),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: _brand),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const _CareManagerNote(),
+      ],
+    );
+  }
+}
+
+class _RequestHeader extends StatelessWidget {
+  final int step;
+  final VoidCallback onBack;
+  final VoidCallback onClose;
+
+  const _RequestHeader({
+    required this.step,
+    required this.onBack,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                onPressed: onBack,
+                icon: const Icon(Icons.chevron_left, color: Color(0xFF5F5B6E)),
+              ),
+              Expanded(
+                child: Text(
+                  'Step ${step + 1} of 4',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: onClose,
+                icon: const Icon(Icons.close, color: Color(0xFFA4A0B2)),
+              ),
+            ],
+          ),
+          Row(
+            children: List.generate(4, (index) {
+              return Expanded(
+                child: Container(
+                  height: 4,
+                  margin: EdgeInsets.only(right: index == 3 ? 0 : 3),
+                  decoration: BoxDecoration(
+                    color: index <= step ? _brand : _line,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestServiceCard extends StatelessWidget {
+  final String title;
+  final String category;
+  final IconData icon;
+  final Color color;
+  final Color tint;
+
+  const _RequestServiceCard({
+    required this.title,
+    required this.category,
+    required this.icon,
+    required this.color,
+    required this.tint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _line),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  category,
+                  style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestTitle extends StatelessWidget {
+  final String title;
+  final String subtitle;
+
+  const _RequestTitle({required this.title, required this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(color: _ink, fontSize: 23, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: const TextStyle(color: _muted, fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
+}
+
+class _MemberOption extends StatelessWidget {
+  final bool selected;
+  final String name;
+  final String relation;
+  final String initials;
+  final Color bg;
+  final Color fg;
+  final VoidCallback onTap;
+
+  const _MemberOption({
+    required this.selected,
+    required this.name,
+    required this.relation,
+    required this.initials,
+    required this.bg,
+    required this.fg,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _SelectableShell(
+      selected: selected,
+      onTap: onTap,
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 19,
+            backgroundColor: bg,
+            child: Text(
+              initials,
+              style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w900),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 2),
+                Text(relation, style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+          _RadioDot(selected: selected),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeliveryOption extends StatelessWidget {
+  final bool selected;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _DeliveryOption({
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _SelectableShell(
+      selected: selected,
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: selected ? _brand : const Color(0xFFF2EFF7),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: selected ? Colors.white : _muted, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          _RadioDot(selected: selected),
+        ],
+      ),
+    );
+  }
+}
+
+class _SelectableShell extends StatelessWidget {
+  final bool selected;
+  final Widget child;
+  final VoidCallback onTap;
+
+  const _SelectableShell({
+    required this.selected,
+    required this.child,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFF5EDFF) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? _brand : _line, width: selected ? 1.5 : 1),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _RadioDot extends StatelessWidget {
+  final bool selected;
+
+  const _RadioDot({required this.selected});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: selected ? _brand : const Color(0xFFD9D5E3), width: 2),
+      ),
+      child: selected
+          ? Center(
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(color: _brand, shape: BoxShape.circle),
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+class _DateOption extends StatelessWidget {
+  final bool selected;
+  final String day;
+  final String date;
+  final VoidCallback onTap;
+
+  const _DateOption({
+    required this.selected,
+    required this.day,
+    required this.date,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 62,
+        decoration: BoxDecoration(
+          color: selected ? _brand : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: selected ? _brand : _line),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              day,
+              style: TextStyle(
+                color: selected ? Colors.white70 : _muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              date,
+              style: TextStyle(
+                color: selected ? Colors.white : _ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeOption extends StatelessWidget {
+  final bool selected;
+  final String label;
+  final VoidCallback onTap;
+
+  const _TimeOption({
+    required this.selected,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFF5EDFF) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: selected ? const Color(0xFFD9C5FF) : _line),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? _brand : _muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WarningBox extends StatelessWidget {
+  const _WarningBox();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF2D8),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFF6D99E)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_outlined, color: Color(0xFFD48A15), size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'This test requires 10-12 hours of fasting. A morning slot is recommended.',
+              style: TextStyle(
+                color: Color(0xFF8A6419),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _ReviewRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Row(
+        children: [
+          Icon(icon, color: _brand, size: 16),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 78,
+            child: Text(
+              label,
+              style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestBottomButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const _RequestBottomButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        10,
+        18,
+        10 + MediaQuery.of(context).padding.bottom,
+      ),
+      decoration: const BoxDecoration(
+        color: _bg,
+        border: Border(top: BorderSide(color: _line)),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        height: 54,
+        child: ElevatedButton(
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _brand,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(width: 10),
+              Icon(icon, size: 17),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFFF0E7FF),
+    );
+
+    final paint = Paint()
+      ..color = const Color(0xFFE5D8FA)
+      ..strokeWidth = 16;
+
+    for (double x = -size.height; x < size.width + size.height; x += 34) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

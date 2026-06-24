@@ -4,6 +4,7 @@ import '../network/api_client.dart';
 class AuthService {
   AuthService._();
   static final instance = AuthService._();
+  static const useMockAuth = bool.fromEnvironment('USE_MOCK_AUTH');
 
   String? _preAuthSessionId;
   String? _deviceId;
@@ -16,6 +17,13 @@ class AuthService {
   String? invitationToken;
 
   Future<void> sendOtp(String mobile) async {
+    if (useMockAuth) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      _preAuthSessionId = 'mock-pre-auth-session';
+      _deviceId = 'mock-device';
+      return;
+    }
+
     final body = <String, dynamic>{
       'identifier': mobile,
       'identifier_type': 'mobile',
@@ -29,6 +37,13 @@ class AuthService {
   }
 
   Future<void> sendEmailOtp(String email) async {
+    if (useMockAuth) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      _preAuthSessionId = 'mock-pre-auth-session';
+      _deviceId = 'mock-device';
+      return;
+    }
+
     final body = <String, dynamic>{
       'identifier': email,
       'identifier_type': 'email',
@@ -42,6 +57,19 @@ class AuthService {
   }
 
   Future<void> verifyOtp(String otp) async {
+    if (useMockAuth) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      accessToken = 'mock-access-token';
+      refreshToken = 'mock-refresh-token';
+      currentUser = {
+        'id': 'mock-user',
+        'name': 'Mock User',
+        'f_name': 'Mock',
+        'l_name': 'User',
+      };
+      return;
+    }
+
     final body = <String, dynamic>{
       'pre_auth_session_id': _preAuthSessionId!,
       'device_id': _deviceId!,
@@ -66,6 +94,18 @@ class AuthService {
   }
 
   Future<Map<String, dynamic>> getProfile() async {
+    if (useMockAuth) {
+      currentUser ??= {
+        'id': 'mock-user',
+        'name': 'Mock User',
+        'f_name': 'Mock',
+        'l_name': 'User',
+        'phone': '+919876543210',
+        'email': 'mock.user@example.com',
+      };
+      return currentUser!;
+    }
+
     if (accessToken == null) {
       throw const ApiException(401, 'Not authenticated');
     }
@@ -89,6 +129,14 @@ class AuthService {
   }
 
   Future<void> updateProfile(Map<String, dynamic> fields) async {
+    if (useMockAuth) {
+      currentUser = {
+        ...?currentUser,
+        ...fields,
+      };
+      return;
+    }
+
     if (accessToken == null) {
       throw const ApiException(401, 'Not authenticated');
     }
@@ -100,6 +148,17 @@ class AuthService {
   }
 
   Future<List<Map<String, dynamic>>> getCarePlans() async {
+    if (useMockAuth) {
+      return [
+        {
+          'id': 'mock-care-plan',
+          'title': 'Mock Wellness Plan',
+          'status': 'active',
+          'summary': 'A local demo care plan for checking the UI.',
+        },
+      ];
+    }
+
     if (accessToken == null) {
       throw const ApiException(401, 'Not authenticated');
     }
@@ -115,6 +174,15 @@ class AuthService {
   }
 
   Future<Map<String, dynamic>> getCarePlan(String id) async {
+    if (useMockAuth) {
+      return {
+        'id': id,
+        'title': 'Mock Wellness Plan',
+        'status': 'active',
+        'summary': 'A local demo care plan for checking the UI.',
+      };
+    }
+
     if (accessToken == null) {
       throw const ApiException(401, 'Not authenticated');
     }
@@ -128,6 +196,23 @@ class AuthService {
   }
 
   Future<List<Map<String, dynamic>>> getTodayCareActions() async {
+    if (useMockAuth) {
+      return [
+        {
+          'id': 'mock-action-1',
+          'title': 'Morning vitals check',
+          'status': 'pending',
+          'time': '09:00',
+        },
+        {
+          'id': 'mock-action-2',
+          'title': 'Medication reminder',
+          'status': 'pending',
+          'time': '13:00',
+        },
+      ];
+    }
+
     if (accessToken == null) {
       throw const ApiException(401, 'Not authenticated');
     }
@@ -143,6 +228,11 @@ class AuthService {
   }
 
   Future<void> logCareAction(String actionId, {String status = 'completed', String? note}) async {
+    if (useMockAuth) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+
     if (accessToken == null) {
       throw const ApiException(401, 'Not authenticated');
     }
