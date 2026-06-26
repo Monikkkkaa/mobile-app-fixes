@@ -142,9 +142,18 @@ services:
 
 ## Environment variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `API_BASE_URL` | Yes | Base URL of the Beyond100 backend API (no trailing slash) |
-| `PORT` | No | Host port to map for local testing (default: `8080`) |
+| Variable       | Required | Description                                               |
+| -------------- | -------- | --------------------------------------------------------- |
+| `API_BASE_URL` | Yes      | Base URL of the Beyond100 backend API (no trailing slash) |
+| `PORT`         | No       | Host port to map for local testing (default: `8080`)      |
 
 Copy `.env.sample` to `.env` and fill in values. The `.env` file is gitignored and must never be committed.
+
+<!-- FOR iOS app run commands:
+cd /Users/adityapatidar/Documents/New_IIT/mobile-app
+/Users/adityapatidar/development/flutter/bin/flutter run -d FE8C15E5-4AF4-4282-88BE-088F030080D3
+
+/Users/adityapatidar/development/flutter/bin/flutter devices
+xcrun simctl list devices available
+
+xcrun simctl boot FE8C15E5-4AF4-4282-88BE-088F030080D3 -->
