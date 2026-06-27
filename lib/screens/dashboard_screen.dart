@@ -110,10 +110,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 20),
                     const _NewlyLaunchedSection(),
                     const SizedBox(height: 18),
-                    const Text(
-                      'Health snapshot',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF1A1A2E)),
-                    ),
                     InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: () => _openWearables(context),
@@ -145,8 +141,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       onTap: () => _openWearables(context),
                       child: _HealthSnapshot(readings: _latestVitals),
                     ),
-                    const SizedBox(height: 12),
-                    const _CompactHealthSnapshot(),
                   ],
                 ),
               ),
