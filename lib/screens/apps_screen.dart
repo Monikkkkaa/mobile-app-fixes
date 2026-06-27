@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/services/health_services_api.dart';
 import 'care_plan_screen.dart';
 import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
@@ -22,64 +23,57 @@ class AppsScreen extends StatefulWidget {
 
 class _AppsScreenState extends State<AppsScreen> {
   int _categoryIndex = 0;
+  bool _loading = true;
+  String _error = '';
+  List<HealthServiceItem> _apiServices = [];
+  List<ServiceRequestItem> _requests = [];
 
   static const _categories = [
-    'All',
-    'Labs',
-    'Preventive',
-    'Wellness',
-    'Home Care',
+    _ServiceCategory('All', null),
+    _ServiceCategory('Labs', 'labs'),
+    _ServiceCategory('Preventive', 'preventive'),
+    _ServiceCategory('Wellness', 'wellness'),
+    _ServiceCategory('Home Care', 'home_care'),
   ];
 
-  final _services = const [
-    _Service(
-      title: 'HbA1c Blood Test',
-      subtitle: 'The gold standard for blood-sugar tracking',
-      category: 'Labs',
-      badge: 'Arranged for you',
-      heroLabel: 'lab - blood sample',
-      icon: Icons.science_outlined,
-      color: Color(0xFF3E5FB8),
-      tint: Color(0xFFE7EDFF),
-      featured: true,
-    ),
-    _Service(
-      title: 'Executive Full-Body Screening',
-      subtitle: '70+ parameters - cardiac, metabolic, liver, kidney',
-      category: 'Preventive',
-      badge: 'Included in your plan',
-      heroLabel: 'preventive - full body',
-      icon: Icons.health_and_safety_outlined,
-      color: Color(0xFF168C78),
-      tint: Color(0xFFE4F4F1),
-      recommended: true,
-    ),
-    _Service(
-      title: 'Wearables',
-      subtitle: 'Apple Watch - vitals synced',
-      category: 'Wellness',
-      badge: 'Connected care',
-      heroLabel: 'wearable - vitals',
-      icon: Icons.watch_outlined,
-      color: Color(0xFF7C3AED),
-      tint: Color(0xFFF0EAFF),
-    ),
-    _Service(
-      title: 'Home Health Care',
-      subtitle: 'Nursing - physio - home ICU support',
-      category: 'Home Care',
-      badge: 'Concierge arranged',
-      heroLabel: 'home care - nursing',
-      icon: Icons.home_outlined,
-      color: Color(0xFF4B1FBF),
-      tint: Color(0xFFF0EAFF),
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadServices();
+  }
+
+  Future<void> _loadServices() async {
+    setState(() {
+      _loading = true;
+      _error = '';
+    });
+    try {
+      final selected = _categories[_categoryIndex];
+      final services = await HealthServicesApi.instance.listServices(
+        type: selected.type,
+        status: 'active',
+      );
+      var requests = <ServiceRequestItem>[];
+      try {
+        requests = await HealthServicesApi.instance.listMyRequests();
+      } catch (_) {
+        requests = const [];
+      }
+      if (!mounted) return;
+      setState(() {
+        _apiServices = services;
+        _requests = requests;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   List<_Service> get _visibleServices {
-    final selected = _categories[_categoryIndex];
-    if (selected == 'All') return _services;
-    return _services.where((service) => service.category == selected).toList();
+    return _apiServices.map(_Service.fromApi).toList();
   }
 
   void _openService(_Service service) {
@@ -95,6 +89,7 @@ class _AppsScreenState extends State<AppsScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => ServiceDetailScreen(
+          serviceId: service.id,
           title: service.title,
           subtitle: service.subtitle,
           category: service.category,
@@ -103,9 +98,43 @@ class _AppsScreenState extends State<AppsScreen> {
           icon: service.icon,
           color: service.color,
           tint: service.tint,
+          priceLabel: service.priceLabel,
+          durationLabel: service.durationLabel,
+          description: service.description,
+          highlights: service.highlights,
+          deliveryModes: service.deliveryModes,
+          preparationInstructions: service.preparationInstructions,
         ),
       ),
     );
+  }
+
+  Future<void> _openRequest(ServiceRequestItem request) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          const Center(child: CircularProgressIndicator(color: _brand)),
+    );
+    try {
+      final detail = await HealthServicesApi.instance.getMyRequest(request.id);
+      if (!mounted) return;
+      Navigator.pop(context);
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => _RequestDetailSheet(detail: detail),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
   }
 
   void _onNavTap(int index) {
@@ -146,7 +175,9 @@ class _AppsScreenState extends State<AppsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final featured = _services.where((service) => service.featured || service.recommended).toList();
+    final featured = _visibleServices
+        .where((service) => service.featured || service.recommended)
+        .toList();
 
     return Scaffold(
       backgroundColor: _bg,
@@ -165,28 +196,71 @@ class _AppsScreenState extends State<AppsScreen> {
                         _CategoryBar(
                           categories: _categories,
                           selectedIndex: _categoryIndex,
-                          onSelected: (index) => setState(() => _categoryIndex = index),
+                          onSelected: (index) {
+                            setState(() => _categoryIndex = index);
+                            _loadServices();
+                          },
                         ),
                         const SizedBox(height: 28),
                         const _SectionTitle('Featured & recommended'),
                         const SizedBox(height: 14),
-                        SizedBox(
-                          height: 275,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.only(right: 20),
-                            itemCount: featured.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 14),
-                            itemBuilder: (context, index) {
-                              final service = featured[index];
-                              return _FeaturedCard(
-                                service: service,
-                                onTap: () => _openService(service),
-                              );
-                            },
+                        if (_loading)
+                          const _LoadingPanel()
+                        else if (_error.isNotEmpty)
+                          _ErrorPanel(message: _error, onRetry: _loadServices)
+                        else
+                          SizedBox(
+                            height: 275,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.only(right: 20),
+                              itemCount:
+                                  (featured.isEmpty
+                                          ? _visibleServices
+                                          : featured)
+                                      .length,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(width: 14),
+                              itemBuilder: (context, index) {
+                                final list = featured.isEmpty
+                                    ? _visibleServices
+                                    : featured;
+                                final service = list[index];
+                                return _FeaturedCard(
+                                  service: service,
+                                  onTap: () => _openService(service),
+                                );
+                              },
+                            ),
                           ),
-                        ),
                         const SizedBox(height: 28),
+                        if (!_loading &&
+                            _error.isEmpty &&
+                            _requests.isNotEmpty) ...[
+                          const Padding(
+                            padding: EdgeInsets.only(right: 20),
+                            child: _SectionTitle('My service requests'),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            height: 122,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.only(right: 20),
+                              itemCount: _requests.take(5).length,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(width: 12),
+                              itemBuilder: (context, index) {
+                                final request = _requests[index];
+                                return _RequestPreviewCard(
+                                  request: request,
+                                  onTap: () => _openRequest(request),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                        ],
                         const Padding(
                           padding: EdgeInsets.only(right: 20),
                           child: _SectionTitle('All services'),
@@ -200,6 +274,12 @@ class _AppsScreenState extends State<AppsScreen> {
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
+                          if (_loading || _error.isNotEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          if (_visibleServices.isEmpty) {
+                            return const _EmptyServicesPanel();
+                          }
                           if (index.isOdd) return const SizedBox(height: 12);
                           final service = _visibleServices[index ~/ 2];
                           return _ServiceTile(
@@ -207,8 +287,10 @@ class _AppsScreenState extends State<AppsScreen> {
                             onTap: () => _openService(service),
                           );
                         },
-                        childCount: _visibleServices.isEmpty
+                        childCount: _loading || _error.isNotEmpty
                             ? 0
+                            : _visibleServices.isEmpty
+                            ? 1
                             : _visibleServices.length * 2 - 1,
                       ),
                     ),
@@ -271,7 +353,7 @@ class _Header extends StatelessWidget {
 }
 
 class _CategoryBar extends StatelessWidget {
-  final List<String> categories;
+  final List<_ServiceCategory> categories;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
@@ -289,7 +371,7 @@ class _CategoryBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.only(right: 20),
         itemCount: categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        separatorBuilder: (context, index) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final selected = selectedIndex == index;
           return GestureDetector(
@@ -306,7 +388,7 @@ class _CategoryBar extends StatelessWidget {
                 border: Border.all(color: selected ? _ink : _line, width: 1.2),
               ),
               child: Text(
-                categories[index],
+                categories[index].label,
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -319,6 +401,101 @@ class _CategoryBar extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _LoadingPanel extends StatelessWidget {
+  const _LoadingPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 160,
+      margin: const EdgeInsets.only(right: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _line),
+      ),
+      child: const Center(child: CircularProgressIndicator(color: _brand)),
+    );
+  }
+}
+
+class _ErrorPanel extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ErrorPanel({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(right: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF1F1),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFFFD4D4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline, color: Color(0xFFD33333)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFF8F2222),
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyServicesPanel extends StatelessWidget {
+  const _EmptyServicesPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _line),
+      ),
+      child: const Column(
+        children: [
+          Icon(Icons.search_off_outlined, color: _muted, size: 34),
+          SizedBox(height: 10),
+          Text(
+            'No services found',
+            style: TextStyle(
+              color: _ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'Try another category or check again later.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _muted,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -337,6 +514,213 @@ class _SectionTitle extends StatelessWidget {
         color: Color(0xFF5F5B6E),
         fontSize: 20,
         fontWeight: FontWeight.w900,
+      ),
+    );
+  }
+}
+
+class _RequestPreviewCard extends StatelessWidget {
+  final ServiceRequestItem request;
+  final VoidCallback onTap;
+
+  const _RequestPreviewCard({required this.request, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 250,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: _line),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF2E244D).withOpacity(0.05),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    request.serviceTitle.isEmpty
+                        ? 'Service request'
+                        : request.serviceTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                _MiniStatus(text: request.status),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              [
+                if (request.preferredStartDate.isNotEmpty)
+                  request.preferredStartDate,
+                if (request.preferredTime.isNotEmpty) request.preferredTime,
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              request.patientNotes.isEmpty
+                  ? 'Tap to view details'
+                  : request.patientNotes,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFF6F6B7B),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RequestDetailSheet extends StatelessWidget {
+  final ServiceRequestDetail detail;
+
+  const _RequestDetailSheet({required this.detail});
+
+  @override
+  Widget build(BuildContext context) {
+    final request = detail.request;
+    final title = detail.service?.title.isNotEmpty == true
+        ? detail.service!.title
+        : request.serviceTitle;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Service request',
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: _muted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _DetailLine(
+              label: 'Service',
+              value: title.isEmpty ? 'Service' : title,
+            ),
+            _DetailLine(label: 'Status', value: request.status),
+            _DetailLine(
+              label: 'Preferred date',
+              value: request.preferredStartDate,
+            ),
+            _DetailLine(label: 'Preferred time', value: request.preferredTime),
+            _DetailLine(
+              label: 'Delivery',
+              value: request.preferredDeliveryMode.replaceAll('_', ' '),
+            ),
+            _DetailLine(label: 'Notes', value: request.patientNotes),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailLine extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _DetailLine({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 118,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.isEmpty ? '—' : value,
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniStatus extends StatelessWidget {
+  final String text;
+
+  const _MiniStatus({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0EAFF),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text.replaceAll('_', ' '),
+        style: const TextStyle(
+          color: _brand,
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+        ),
       ),
     );
   }
@@ -383,12 +767,17 @@ class _FeaturedCard extends StatelessWidget {
                       left: 14,
                       child: _TopLabel(
                         text: service.featured ? 'Featured' : 'Recommended',
-                        color: service.featured ? _brand : const Color(0xFF15915D),
+                        color: service.featured
+                            ? _brand
+                            : const Color(0xFF15915D),
                       ),
                     ),
                     Center(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.9),
                           borderRadius: BorderRadius.circular(8),
@@ -444,7 +833,11 @@ class _FeaturedCard extends StatelessWidget {
                       children: [
                         _StatusPill(text: service.badge),
                         const Spacer(),
-                        const Icon(Icons.arrow_forward, color: _brand, size: 28),
+                        const Icon(
+                          Icons.arrow_forward,
+                          color: _brand,
+                          size: 28,
+                        ),
                       ],
                     ),
                   ],
@@ -724,7 +1117,11 @@ class _PatternPainter extends CustomPainter {
       ..strokeWidth = 16;
 
     for (double x = -size.height; x < size.width + size.height; x += 34) {
-      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), paint);
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height, 0),
+        paint,
+      );
     }
   }
 
@@ -733,6 +1130,7 @@ class _PatternPainter extends CustomPainter {
 }
 
 class _Service {
+  final String id;
   final String title;
   final String subtitle;
   final String category;
@@ -741,10 +1139,17 @@ class _Service {
   final IconData icon;
   final Color color;
   final Color tint;
+  final String priceLabel;
+  final String durationLabel;
+  final String description;
+  final List<String> highlights;
+  final List<String> deliveryModes;
+  final String preparationInstructions;
   final bool featured;
   final bool recommended;
 
   const _Service({
+    required this.id,
     required this.title,
     required this.subtitle,
     required this.category,
@@ -753,7 +1158,96 @@ class _Service {
     required this.icon,
     required this.color,
     required this.tint,
+    required this.priceLabel,
+    required this.durationLabel,
+    required this.description,
+    required this.highlights,
+    required this.deliveryModes,
+    required this.preparationInstructions,
     this.featured = false,
     this.recommended = false,
   });
+
+  factory _Service.fromApi(HealthServiceItem item) {
+    final visual = _visualForType(item.type);
+    return _Service(
+      id: item.id,
+      title: item.title.isEmpty ? 'Health service' : item.title,
+      subtitle: item.displayDescription.isEmpty
+          ? 'Care manager coordinated service'
+          : item.displayDescription,
+      category: _labelForType(item.type),
+      badge: item.displayPrice,
+      heroLabel: item.tagline.isNotEmpty
+          ? item.tagline
+          : item.type.replaceAll('_', ' '),
+      icon: visual.$1,
+      color: visual.$2,
+      tint: visual.$3,
+      priceLabel: item.displayPrice,
+      durationLabel: item.displayDuration,
+      description: item.description.isNotEmpty
+          ? item.description
+          : item.shortDescription,
+      highlights: item.highlights,
+      deliveryModes: item.deliveryModes,
+      preparationInstructions: item.preparationInstructions,
+      featured: item.featured,
+      recommended: item.featured,
+    );
+  }
+}
+
+class _ServiceCategory {
+  final String label;
+  final String? type;
+
+  const _ServiceCategory(this.label, this.type);
+}
+
+(IconData, Color, Color) _visualForType(String type) {
+  if (type == 'labs' || type == 'diagnostics') {
+    return (
+      Icons.science_outlined,
+      const Color(0xFF3E5FB8),
+      const Color(0xFFE7EDFF),
+    );
+  }
+  if (type == 'preventive') {
+    return (
+      Icons.health_and_safety_outlined,
+      const Color(0xFF168C78),
+      const Color(0xFFE4F4F1),
+    );
+  }
+  if (type == 'home_care') {
+    return (Icons.home_outlined, _brand, const Color(0xFFF0EAFF));
+  }
+  if (type == 'wellness') {
+    return (
+      Icons.spa_outlined,
+      const Color(0xFF7C3AED),
+      const Color(0xFFF0EAFF),
+    );
+  }
+  return (Icons.auto_awesome_outlined, _brand, const Color(0xFFF0EAFF));
+}
+
+String _labelForType(String type) {
+  switch (type) {
+    case 'labs':
+      return 'Labs';
+    case 'diagnostics':
+      return 'Diagnostics';
+    case 'preventive':
+      return 'Preventive';
+    case 'home_care':
+      return 'Home Care';
+    case 'wellness':
+      return 'Wellness';
+    default:
+      return type.replaceAll('_', ' ').trim().isEmpty
+          ? 'Service'
+          : type.replaceAll('_', ' ');
+  }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/services/health_services_api.dart';
+
 const _brand = Color(0xFF4B1FBF);
 const _bg = Color(0xFFFAF9FE);
 const _ink = Color(0xFF11111A);
@@ -7,6 +9,7 @@ const _muted = Color(0xFF828092);
 const _line = Color(0xFFE9E6F1);
 
 class ServiceDetailScreen extends StatelessWidget {
+  final String serviceId;
   final String title;
   final String subtitle;
   final String category;
@@ -15,9 +18,16 @@ class ServiceDetailScreen extends StatelessWidget {
   final IconData icon;
   final Color color;
   final Color tint;
+  final String priceLabel;
+  final String durationLabel;
+  final String description;
+  final List<String> highlights;
+  final List<String> deliveryModes;
+  final String preparationInstructions;
 
   const ServiceDetailScreen({
     super.key,
+    required this.serviceId,
     required this.title,
     required this.subtitle,
     required this.category,
@@ -26,65 +36,127 @@ class ServiceDetailScreen extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.tint,
+    required this.priceLabel,
+    required this.durationLabel,
+    required this.description,
+    required this.highlights,
+    required this.deliveryModes,
+    required this.preparationInstructions,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bg,
-      body: Stack(
-        children: [
-          CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: _HeroHeader(heroLabel: heroLabel),
+    return FutureBuilder<HealthServiceDetail>(
+      future: HealthServicesApi.instance.getService(serviceId),
+      builder: (context, snapshot) {
+        final apiService = snapshot.data?.service;
+        final displayTitle = apiService?.title.isNotEmpty == true
+            ? apiService!.title
+            : title;
+        final displaySubtitle =
+            apiService?.displayDescription.isNotEmpty == true
+            ? apiService!.displayDescription
+            : subtitle;
+        final displayCategory = apiService == null
+            ? category
+            : _serviceTypeLabel(apiService.type);
+        final displayBadge = apiService?.displayPrice ?? badge;
+        final displayHero = apiService?.tagline.isNotEmpty == true
+            ? apiService!.tagline
+            : heroLabel;
+        final displayPrice = apiService?.displayPrice ?? priceLabel;
+        final displayDuration = apiService?.displayDuration ?? durationLabel;
+        final displayDescription = apiService?.description.isNotEmpty == true
+            ? apiService!.description
+            : description;
+        final displayHighlights = apiService?.highlights.isNotEmpty == true
+            ? apiService!.highlights
+            : highlights;
+        final displayDeliveryModes =
+            apiService?.deliveryModes.isNotEmpty == true
+            ? apiService!.deliveryModes
+            : deliveryModes;
+        final displayPrep =
+            apiService?.preparationInstructions.isNotEmpty == true
+            ? apiService!.preparationInstructions
+            : preparationInstructions;
+
+        return Scaffold(
+          backgroundColor: _bg,
+          body: Stack(
+            children: [
+              CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _HeroHeader(heroLabel: displayHero),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Transform.translate(
+                      offset: const Offset(0, -26),
+                      child: _DetailPanel(
+                        title: displayTitle,
+                        subtitle: displaySubtitle,
+                        category: displayCategory,
+                        badge: displayBadge,
+                        icon: icon,
+                        color: color,
+                        tint: tint,
+                        priceLabel: displayPrice,
+                        durationLabel: displayDuration,
+                        description: displayDescription,
+                        highlights: displayHighlights,
+                        deliveryModes: displayDeliveryModes,
+                        preparationInstructions: displayPrep,
+                      ),
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 92)),
+                ],
               ),
-              SliverToBoxAdapter(
-                child: Transform.translate(
-                  offset: const Offset(0, -26),
-                  child: _DetailPanel(
-                    title: title,
-                    subtitle: subtitle,
-                    category: category,
-                    badge: badge,
-                    icon: icon,
-                    color: color,
-                    tint: tint,
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  child: Row(
+                    children: [
+                      _CircleButton(
+                        icon: Icons.chevron_left,
+                        onTap: () => Navigator.maybePop(context),
+                      ),
+                      const Spacer(),
+                      _CircleButton(icon: Icons.favorite_border, onTap: () {}),
+                    ],
                   ),
                 ),
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: 92)),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: _BottomBar(
+                  title: displayTitle,
+                  serviceId: serviceId,
+                  subtitle: displaySubtitle,
+                  category: displayCategory,
+                  badge: displayBadge,
+                  icon: icon,
+                  color: color,
+                  tint: tint,
+                  priceLabel: displayPrice,
+                ),
+              ),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: LinearProgressIndicator(
+                    minHeight: 2,
+                    color: _brand,
+                    backgroundColor: Colors.transparent,
+                  ),
+                ),
             ],
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Row(
-                children: [
-                  _CircleButton(
-                    icon: Icons.chevron_left,
-                    onTap: () => Navigator.maybePop(context),
-                  ),
-                  const Spacer(),
-                  _CircleButton(icon: Icons.favorite_border, onTap: () {}),
-                ],
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: _BottomBar(
-              title: title,
-              subtitle: subtitle,
-              category: category,
-              badge: badge,
-              icon: icon,
-              color: color,
-              tint: tint,
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -135,6 +207,12 @@ class _DetailPanel extends StatelessWidget {
   final IconData icon;
   final Color color;
   final Color tint;
+  final String priceLabel;
+  final String durationLabel;
+  final String description;
+  final List<String> highlights;
+  final List<String> deliveryModes;
+  final String preparationInstructions;
 
   const _DetailPanel({
     required this.title,
@@ -144,6 +222,12 @@ class _DetailPanel extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.tint,
+    required this.priceLabel,
+    required this.durationLabel,
+    required this.description,
+    required this.highlights,
+    required this.deliveryModes,
+    required this.preparationInstructions,
   });
 
   @override
@@ -161,12 +245,7 @@ class _DetailPanel extends StatelessWidget {
             offset: const Offset(0, -10),
             child: _TopLabel(text: badge),
           ),
-          _CategoryBadge(
-            text: category,
-            icon: icon,
-            color: color,
-            tint: tint,
-          ),
+          _CategoryBadge(text: category, icon: icon, color: color, tint: tint),
           const SizedBox(height: 10),
           Text(
             title,
@@ -188,25 +267,25 @@ class _DetailPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          const Row(
+          Row(
             children: [
               Expanded(
                 child: _InfoCard(
                   icon: Icons.payments_outlined,
                   title: 'Pricing',
-                  value: 'Included in your plan',
+                  value: priceLabel,
                 ),
               ),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Expanded(
                 child: _InfoCard(
                   icon: Icons.schedule_outlined,
                   title: 'Schedule',
-                  value: 'Single visit - results in 2d',
+                  value: durationLabel,
                 ),
               ),
-              SizedBox(width: 10),
-              Expanded(
+              const SizedBox(width: 10),
+              const Expanded(
                 child: _InfoCard(
                   icon: Icons.water_drop_outlined,
                   title: 'Prep',
@@ -217,7 +296,7 @@ class _DetailPanel extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            _descriptionFor(title),
+            description.isNotEmpty ? description : subtitle,
             style: const TextStyle(
               color: _muted,
               fontSize: 14,
@@ -228,17 +307,29 @@ class _DetailPanel extends StatelessWidget {
           const SizedBox(height: 22),
           const _SectionTitle('What\'s included'),
           const SizedBox(height: 12),
-          ..._includedFor(title).map((item) => _CheckRow(text: item)),
+          ...(highlights.isEmpty
+                  ? const [
+                      'Care manager coordination',
+                      'Provider matching',
+                      'Schedule confirmation',
+                    ]
+                  : highlights)
+              .map((item) => _CheckRow(text: item)),
           const SizedBox(height: 22),
           const _SectionTitle('How it\'s delivered'),
           const SizedBox(height: 10),
-          const Wrap(
+          Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: [
-              _SmallChip(icon: Icons.science_outlined, text: 'At lab'),
-              _SmallChip(icon: Icons.home_outlined, text: 'Home visit'),
-            ],
+            children:
+                (deliveryModes.isEmpty ? const ['home_visit'] : deliveryModes)
+                    .map(
+                      (mode) => _SmallChip(
+                        icon: _deliveryIcon(mode),
+                        text: _deliveryLabel(mode),
+                      ),
+                    )
+                    .toList(),
           ),
           const SizedBox(height: 22),
           const _SectionTitle('Where it happens'),
@@ -256,45 +347,24 @@ class _DetailPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
+          if (preparationInstructions.isNotEmpty) ...[
+            const _SectionTitle('Preparation'),
+            const SizedBox(height: 10),
+            Text(
+              preparationInstructions,
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
           const _CareManagerNote(),
         ],
       ),
     );
-  }
-
-  static String _descriptionFor(String title) {
-    if (title.contains('HbA1c')) {
-      return 'A focused blood-sugar tracking test arranged with a trusted diagnostic provider.';
-    }
-    if (title.contains('Wearables')) {
-      return 'Connected device setup and vitals review coordinated by your care team.';
-    }
-    if (title.contains('Home Health')) {
-      return 'Home-based clinical support arranged around your care plan and schedule.';
-    }
-    return 'A comprehensive annual health panel with a physician review.';
-  }
-
-  static List<String> _includedFor(String title) {
-    if (title.contains('Wearables')) {
-      return const [
-        'Device setup support',
-        'Vitals sync check',
-        'Care-team review',
-      ];
-    }
-    if (title.contains('Home Health')) {
-      return const [
-        'Care needs review',
-        'Provider coordination',
-        'Visit confirmation',
-      ];
-    }
-    return const [
-      'Fasting sample + ECG',
-      'Physician-reviewed report',
-      'Included in Beyond Black',
-    ];
   }
 }
 
@@ -472,6 +542,7 @@ class _CareManagerNote extends StatelessWidget {
 }
 
 class _BottomBar extends StatelessWidget {
+  final String serviceId;
   final String title;
   final String subtitle;
   final String category;
@@ -479,8 +550,10 @@ class _BottomBar extends StatelessWidget {
   final IconData icon;
   final Color color;
   final Color tint;
+  final String priceLabel;
 
   const _BottomBar({
+    required this.serviceId,
     required this.title,
     required this.subtitle,
     required this.category,
@@ -488,6 +561,7 @@ class _BottomBar extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.tint,
+    required this.priceLabel,
   });
 
   @override
@@ -519,7 +593,7 @@ class _BottomBar extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  badge.contains('Included') ? 'Included in your plan' : badge,
+                  priceLabel.isNotEmpty ? priceLabel : badge,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -542,6 +616,7 @@ class _BottomBar extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                     builder: (_) => ServiceRequestScreen(
+                      serviceId: serviceId,
                       title: title,
                       subtitle: subtitle,
                       category: category,
@@ -722,6 +797,57 @@ class _SmallChip extends StatelessWidget {
   }
 }
 
+IconData _deliveryIcon(String mode) {
+  switch (mode) {
+    case 'at_lab':
+      return Icons.science_outlined;
+    case 'online':
+      return Icons.videocam_outlined;
+    case 'in_clinic':
+      return Icons.local_hospital_outlined;
+    case 'at_venue':
+      return Icons.location_on_outlined;
+    case 'home_visit':
+    default:
+      return Icons.home_outlined;
+  }
+}
+
+String _deliveryLabel(String mode) {
+  switch (mode) {
+    case 'at_lab':
+      return 'At lab';
+    case 'at_venue':
+      return 'At venue';
+    case 'online':
+      return 'Online';
+    case 'in_clinic':
+      return 'In clinic';
+    case 'home_visit':
+      return 'Home visit';
+    default:
+      return mode.replaceAll('_', ' ');
+  }
+}
+
+String _serviceTypeLabel(String type) {
+  switch (type) {
+    case 'labs':
+      return 'Labs';
+    case 'diagnostics':
+      return 'Diagnostics';
+    case 'preventive':
+      return 'Preventive';
+    case 'home_care':
+      return 'Home Care';
+    case 'wellness':
+      return 'Wellness';
+    default:
+      final label = type.replaceAll('_', ' ').trim();
+      return label.isEmpty ? 'Service' : label;
+  }
+}
+
 class _SectionTitle extends StatelessWidget {
   final String text;
 
@@ -765,6 +891,7 @@ class _CircleButton extends StatelessWidget {
 }
 
 class ServiceRequestScreen extends StatefulWidget {
+  final String serviceId;
   final String title;
   final String subtitle;
   final String category;
@@ -774,6 +901,7 @@ class ServiceRequestScreen extends StatefulWidget {
 
   const ServiceRequestScreen({
     super.key,
+    required this.serviceId,
     required this.title,
     required this.subtitle,
     required this.category,
@@ -792,12 +920,20 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
   int _deliveryIndex = 0;
   int _dateIndex = 2;
   int _timeIndex = 0;
+  bool _submitting = false;
+  final _notesController = TextEditingController();
 
   static const _members = [
     ('Rajesh Sharma', 'Self', 'RS', Color(0xFFE9EDFF), Color(0xFF5268C8)),
     ('Sunita Sharma', 'Dependent', 'SS', Color(0xFFFFE9FA), Color(0xFFB767B5)),
     ('Aarav Sharma', 'Dependent', 'AS', Color(0xFFF5E7FF), Color(0xFFB65ACD)),
-    ('Kaushalya Sharma', 'Dependent', 'KS', Color(0xFFFFECE8), Color(0xFFE36D5E)),
+    (
+      'Kaushalya Sharma',
+      'Dependent',
+      'KS',
+      Color(0xFFFFECE8),
+      Color(0xFFE36D5E),
+    ),
   ];
 
   static const _dates = [
@@ -810,16 +946,51 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
 
   static const _times = ['Morning', 'Afternoon', 'Evening'];
 
-  void _continue() {
+  @override
+  void dispose() {
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _continue() async {
     if (_step < 3) {
       setState(() => _step++);
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.pop(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Service request submitted')),
-    );
+    setState(() => _submitting = true);
+    try {
+      final date = _dates[_dateIndex];
+      await HealthServicesApi.instance.createMyRequest(
+        serviceId: widget.serviceId,
+        preferredStartDate: _preferredDate(date.$2),
+        preferredTime: _times[_timeIndex].toLowerCase(),
+        preferredDeliveryMode: _deliveryIndex == 0 ? 'at_lab' : 'home_visit',
+        patientNotes: _notesController.text.trim(),
+      );
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Service request submitted successfully')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  String _preferredDate(String dayOfMonth) {
+    final now = DateTime.now();
+    final day = int.tryParse(dayOfMonth) ?? now.day;
+    var date = DateTime(now.year, now.month, day);
+    if (date.isBefore(DateTime(now.year, now.month, now.day))) {
+      date = DateTime(now.year, now.month + 1, day);
+    }
+    return '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -862,7 +1033,8 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
             _RequestBottomButton(
               label: _step == 3 ? 'Submit request' : 'Continue',
               icon: _step == 3 ? Icons.send_outlined : Icons.arrow_forward,
-              onPressed: _continue,
+              onPressed: _submitting ? null : _continue,
+              loading: _submitting,
             ),
           ],
         ),
@@ -932,7 +1104,8 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
       children: [
         const _RequestTitle(
           title: 'When works best?',
-          subtitle: 'Pick a preferred day and time. Your Care Manager confirms the exact slot.',
+          subtitle:
+              'Pick a preferred day and time. Your Care Manager confirms the exact slot.',
         ),
         const SizedBox(height: 16),
         Row(
@@ -940,7 +1113,9 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
             final date = _dates[index];
             return Expanded(
               child: Padding(
-                padding: EdgeInsets.only(right: index == _dates.length - 1 ? 0 : 8),
+                padding: EdgeInsets.only(
+                  right: index == _dates.length - 1 ? 0 : 8,
+                ),
                 child: _DateOption(
                   selected: _dateIndex == index,
                   day: date.$1,
@@ -954,14 +1129,20 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
         const SizedBox(height: 18),
         const Text(
           'Time of day',
-          style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            color: _muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 8),
         Row(
           children: List.generate(_times.length, (index) {
             return Expanded(
               child: Padding(
-                padding: EdgeInsets.only(right: index == _times.length - 1 ? 0 : 8),
+                padding: EdgeInsets.only(
+                  right: index == _times.length - 1 ? 0 : 8,
+                ),
                 child: _TimeOption(
                   selected: _timeIndex == index,
                   label: _times[index],
@@ -999,23 +1180,44 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
           ),
           child: Column(
             children: [
-              _ReviewRow(icon: Icons.adjust_outlined, label: 'Service', value: widget.title),
+              _ReviewRow(
+                icon: Icons.adjust_outlined,
+                label: 'Service',
+                value: widget.title,
+              ),
               const Divider(height: 1, color: _line),
-              _ReviewRow(icon: Icons.person_outline, label: 'For', value: member.$1),
+              _ReviewRow(
+                icon: Icons.person_outline,
+                label: 'For',
+                value: member.$1,
+              ),
               const Divider(height: 1, color: _line),
-              _ReviewRow(icon: Icons.science_outlined, label: 'Delivery', value: delivery),
+              _ReviewRow(
+                icon: Icons.science_outlined,
+                label: 'Delivery',
+                value: delivery,
+              ),
               const Divider(height: 1, color: _line),
-              _ReviewRow(icon: Icons.calendar_today_outlined, label: 'Preferred', value: preferred),
+              _ReviewRow(
+                icon: Icons.calendar_today_outlined,
+                label: 'Preferred',
+                value: preferred,
+              ),
             ],
           ),
         ),
         const SizedBox(height: 16),
         const Text(
           'Notes for your Care Manager (optional)',
-          style: TextStyle(color: Color(0xFF716D7E), fontSize: 12, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            color: Color(0xFF716D7E),
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 8),
         TextField(
+          controller: _notesController,
           maxLines: 4,
           decoration: InputDecoration(
             hintText: 'Anything we should know?',
@@ -1132,7 +1334,10 @@ class _RequestServiceCard extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: tint,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(icon, color: color, size: 20),
           ),
           const SizedBox(width: 10),
@@ -1144,12 +1349,20 @@ class _RequestServiceCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w900),
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   category,
-                  style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -1173,12 +1386,20 @@ class _RequestTitle extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(color: _ink, fontSize: 23, fontWeight: FontWeight.w900),
+          style: const TextStyle(
+            color: _ink,
+            fontSize: 23,
+            fontWeight: FontWeight.w900,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: const TextStyle(color: _muted, fontSize: 13, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            color: _muted,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -1216,7 +1437,11 @@ class _MemberOption extends StatelessWidget {
             backgroundColor: bg,
             child: Text(
               initials,
-              style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w900),
+              style: TextStyle(
+                color: fg,
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -1224,9 +1449,23 @@ class _MemberOption extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w900)),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(relation, style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
+                Text(
+                  relation,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1266,16 +1505,34 @@ class _DeliveryOption extends StatelessWidget {
               color: selected ? _brand : const Color(0xFFF2EFF7),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: selected ? Colors.white : _muted, size: 22),
+            child: Icon(
+              icon,
+              color: selected ? Colors.white : _muted,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w900)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text(subtitle, style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1307,7 +1564,10 @@ class _SelectableShell extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? const Color(0xFFF5EDFF) : Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? _brand : _line, width: selected ? 1.5 : 1),
+          border: Border.all(
+            color: selected ? _brand : _line,
+            width: selected ? 1.5 : 1,
+          ),
         ),
         child: child,
       ),
@@ -1327,14 +1587,20 @@ class _RadioDot extends StatelessWidget {
       height: 22,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: selected ? _brand : const Color(0xFFD9D5E3), width: 2),
+        border: Border.all(
+          color: selected ? _brand : const Color(0xFFD9D5E3),
+          width: 2,
+        ),
       ),
       child: selected
           ? Center(
               child: Container(
                 width: 10,
                 height: 10,
-                decoration: const BoxDecoration(color: _brand, shape: BoxShape.circle),
+                decoration: const BoxDecoration(
+                  color: _brand,
+                  shape: BoxShape.circle,
+                ),
               ),
             )
           : null,
@@ -1444,7 +1710,11 @@ class _WarningBox extends StatelessWidget {
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.warning_amber_outlined, color: Color(0xFFD48A15), size: 20),
+          Icon(
+            Icons.warning_amber_outlined,
+            color: Color(0xFFD48A15),
+            size: 20,
+          ),
           SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1486,7 +1756,11 @@ class _ReviewRow extends StatelessWidget {
             width: 78,
             child: Text(
               label,
-              style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           Expanded(
@@ -1495,7 +1769,11 @@ class _ReviewRow extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w900),
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
         ],
@@ -1507,12 +1785,14 @@ class _ReviewRow extends StatelessWidget {
 class _RequestBottomButton extends StatelessWidget {
   final String label;
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final bool loading;
 
   const _RequestBottomButton({
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.loading = false,
   });
 
   @override
@@ -1537,19 +1817,33 @@ class _RequestBottomButton extends StatelessWidget {
             backgroundColor: _brand,
             foregroundColor: Colors.white,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(width: 10),
-              Icon(icon, size: 17),
-            ],
-          ),
+          child: loading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Colors.white,
+                  ),
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(icon, size: 17),
+                  ],
+                ),
         ),
       ),
     );
@@ -1569,7 +1863,11 @@ class _PatternPainter extends CustomPainter {
       ..strokeWidth = 16;
 
     for (double x = -size.height; x < size.width + size.height; x += 34) {
-      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), paint);
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height, 0),
+        paint,
+      );
     }
   }
 
