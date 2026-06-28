@@ -20,8 +20,12 @@ class WearablesService {
   static const _enabledKey = 'wearables.enabled';
   static const _maxSyncBatchSize = 1000;
   static const _deltaOverlap = Duration(minutes: 30);
+  static const _androidInitialBackfill = Duration(hours: 24);
+  static const _iosInitialBackfill = Duration(days: 7);
 
   final Health _health = Health();
+
+  bool get isSupportedPlatform => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   static const List<HealthDataType> _types = [
     HealthDataType.HEART_RATE,
@@ -63,6 +67,13 @@ class WearablesService {
     if (!(prefs.getBool(_enabledKey) ?? false)) return false;
     final token = await AuthService.instance.ensureAccessToken();
     if (token == null || token.isEmpty) return false;
+    if (!isSupportedPlatform) return false;
+
+    if (Platform.isIOS) {
+      await registerPeriodicSync();
+      return true;
+    }
+
     final hasPermissions = await hasHealthPermissions();
     await prefs.setBool(_enabledKey, hasPermissions);
     if (hasPermissions) await registerPeriodicSync();
@@ -70,25 +81,36 @@ class WearablesService {
   }
 
   Future<bool> hasHealthPermissions() async {
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return false;
+    if (!isSupportedPlatform) return false;
     await _health.configure();
-    return await _health.hasPermissions(_types) ?? false;
+    if (Platform.isIOS) {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_enabledKey) ?? false;
+    }
+    final types = _availableTypes();
+    return (await _readableTypes(types)).isNotEmpty;
   }
 
   Future<bool> requestPermissionsAndInitialSync() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_permissionAskedKey, true);
 
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) {
+    if (!isSupportedPlatform) {
       await prefs.setBool(_enabledKey, false);
       return false;
     }
 
     await _health.configure();
-    final requested = await _health.requestAuthorization(_types);
+    final types = _availableTypes();
+    final requested = await _health.requestAuthorization(
+      types,
+      permissions: _readPermissionsFor(types),
+    );
     if (!requested) {
-      await prefs.setBool(_enabledKey, false);
-      return false;
+      if (!Platform.isAndroid || (await _readableTypes(types)).isEmpty) {
+        await prefs.setBool(_enabledKey, false);
+        return false;
+      }
     }
 
     if (Platform.isAndroid) {
@@ -159,7 +181,10 @@ class WearablesService {
 
   Future<int> syncBackfill() async {
     final now = DateTime.now().toUtc();
-    return syncRange(now.subtract(const Duration(hours: 24)), now);
+    final window = isSupportedPlatform && Platform.isIOS
+        ? _iosInitialBackfill
+        : _androidInitialBackfill;
+    return syncRange(now.subtract(window), now);
   }
 
   Future<int> syncDelta() async {
@@ -168,7 +193,9 @@ class WearablesService {
     final lastSync = DateTime.tryParse(prefs.getString(_lastSyncKey) ?? '');
     final now = DateTime.now().toUtc();
     final from = lastSync == null
-        ? now.subtract(const Duration(hours: 24))
+        ? now.subtract(
+            Platform.isIOS ? _iosInitialBackfill : _androidInitialBackfill,
+          )
         : lastSync.subtract(_deltaOverlap);
     return syncRange(from, now, previousLastSync: lastSync);
   }
@@ -180,25 +207,22 @@ class WearablesService {
   }) async {
     final token = await AuthService.instance.ensureAccessToken();
     if (token == null || token.isEmpty) return 0;
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return 0;
+    if (!isSupportedPlatform) return 0;
 
     await _health.configure();
-    final hasPermissions = await _health.hasPermissions(_types) ?? false;
-    if (!hasPermissions) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_enabledKey, false);
-      return 0;
-    }
+    final types = _availableTypes();
 
-    final points = await _health.getHealthDataFromTypes(
-      types: _types,
-      startTime: from.toLocal(),
-      endTime: to.toLocal(),
-    );
+    final points = await _readHealthDataPoints(types, from, to);
     final readings = points
         .map(_toReading)
         .whereType<Map<String, dynamic>>()
         .toList();
+    final glucoseCount = readings
+        .where((reading) => reading['metric'] == 'glucose')
+        .length;
+    debugPrint(
+      'Wearables sync mapped ${readings.length} readings; glucose=$glucoseCount',
+    );
     if (readings.isEmpty) {
       return 0;
     }
@@ -208,6 +232,12 @@ class WearablesService {
     for (var i = 0; i < readings.length; i += _maxSyncBatchSize) {
       final end = (i + _maxSyncBatchSize).clamp(0, readings.length);
       final batch = readings.sublist(i, end);
+      final batchGlucoseCount = batch
+          .where((reading) => reading['metric'] == 'glucose')
+          .length;
+      debugPrint(
+        'Posting vitals batch size=${batch.length}; glucose=$batchGlucoseCount',
+      );
       final res = await ApiClient.instance.post('/api/v1/vitals/sync', {
         'readings': batch,
       }, token: token);
@@ -227,6 +257,54 @@ class WearablesService {
   Future<void> _storeLastSync(DateTime value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_lastSyncKey, value.toUtc().toIso8601String());
+  }
+
+  List<HealthDataType> _availableTypes() {
+    return _types.where(_health.isDataTypeAvailable).toList();
+  }
+
+  List<HealthDataAccess> _readPermissionsFor(List<HealthDataType> types) {
+    return List<HealthDataAccess>.filled(types.length, HealthDataAccess.READ);
+  }
+
+  Future<List<HealthDataType>> _readableTypes(List<HealthDataType> types) async {
+    final readable = <HealthDataType>[];
+    for (final type in types) {
+      final hasPermission =
+          await _health.hasPermissions(
+            [type],
+            permissions: const [HealthDataAccess.READ],
+          ) ??
+          false;
+      if (hasPermission) readable.add(type);
+    }
+    return readable;
+  }
+
+  Future<List<HealthDataPoint>> _readHealthDataPoints(
+    List<HealthDataType> types,
+    DateTime from,
+    DateTime to,
+  ) async {
+    final points = <HealthDataPoint>[];
+    for (final type in types) {
+      try {
+        final typePoints = await _health.getHealthDataFromTypes(
+          types: [type],
+          startTime: from.toLocal(),
+          endTime: to.toLocal(),
+        );
+        if (type == HealthDataType.BLOOD_GLUCOSE) {
+          debugPrint(
+            'Health Connect returned ${typePoints.length} BLOOD_GLUCOSE points',
+          );
+        }
+        points.addAll(typePoints);
+      } catch (e) {
+        debugPrint('Skipping health type ${type.name}: $e');
+      }
+    }
+    return _health.removeDuplicates(points);
   }
 
   Map<String, dynamic>? _toReading(HealthDataPoint point) {
