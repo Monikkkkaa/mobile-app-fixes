@@ -68,7 +68,7 @@ class _WearablesScreenState extends State<WearablesScreen>
     try {
       final connected = await WearablesService.instance.isConnected();
       if (connected && syncHealth) {
-        await WearablesService.instance.syncDelta();
+        await WearablesService.instance.syncManualRefresh();
       }
       await _loadServerVitals(connected);
     } on ApiException catch (e) {
@@ -130,7 +130,11 @@ class _WearablesScreenState extends State<WearablesScreen>
     });
     try {
       if (connected) {
-        await WearablesService.instance.syncDelta();
+        if (showSpinner) {
+          await WearablesService.instance.syncManualRefresh();
+        } else {
+          await WearablesService.instance.syncDelta();
+        }
       }
       await _loadServerVitals(connected);
     } catch (e) {
