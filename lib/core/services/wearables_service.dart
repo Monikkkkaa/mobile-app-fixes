@@ -22,7 +22,6 @@ class WearablesService {
   static const _deltaOverlap = Duration(minutes: 30);
   static const _androidInitialBackfill = Duration(hours: 24);
   static const _iosInitialBackfill = Duration(days: 7);
-  static const _manualRefreshBackfill = Duration(days: 7);
 
   final Health _health = Health();
 
@@ -186,11 +185,6 @@ class WearablesService {
         ? _iosInitialBackfill
         : _androidInitialBackfill;
     return syncRange(now.subtract(window), now);
-  }
-
-  Future<int> syncManualRefresh() async {
-    final now = DateTime.now().toUtc();
-    return syncRange(now.subtract(_manualRefreshBackfill), now);
   }
 
   Future<int> syncDelta() async {
