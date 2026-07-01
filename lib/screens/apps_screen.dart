@@ -6,6 +6,7 @@ import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
 import 'profile_screen.dart';
 import 'service_detail_screen.dart';
+import 'service_requests_screen.dart';
 import 'wearable_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
@@ -33,7 +34,12 @@ class _AppsScreenState extends State<AppsScreen> {
     _ServiceCategory('Labs', 'labs'),
     _ServiceCategory('Preventive', 'preventive'),
     _ServiceCategory('Wellness', 'wellness'),
+    _ServiceCategory('Diagnostics', 'diagnostics'),
+    _ServiceCategory('Specialist', 'specialist'),
     _ServiceCategory('Home Care', 'home_care'),
+    _ServiceCategory('Physio', 'physiotherapy'),
+    _ServiceCategory('Nutrition', 'nutrition'),
+    _ServiceCategory('Mental Health', 'mental_health'),
   ];
 
   @override
@@ -104,37 +110,29 @@ class _AppsScreenState extends State<AppsScreen> {
           highlights: service.highlights,
           deliveryModes: service.deliveryModes,
           preparationInstructions: service.preparationInstructions,
+          imageUrl: service.imageUrl,
         ),
       ),
     );
   }
 
-  Future<void> _openRequest(ServiceRequestItem request) async {
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) =>
-          const Center(child: CircularProgressIndicator(color: _brand)),
-    );
-    try {
-      final detail = await HealthServicesApi.instance.getMyRequest(request.id);
-      if (!mounted) return;
-      Navigator.pop(context);
-      showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  void _openRequest(ServiceRequestItem request) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ServiceRequestDetailScreen(
+          requestId: request.id,
+          initialRequest: request,
         ),
-        builder: (_) => _RequestDetailSheet(detail: detail),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-      );
-    }
+      ),
+    ).then((_) => _loadServices());
+  }
+
+  void _openMyServices() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ServiceRequestsScreen()),
+    ).then((_) => _loadServices());
   }
 
   void _onNavTap(int index) {
@@ -237,9 +235,25 @@ class _AppsScreenState extends State<AppsScreen> {
                         if (!_loading &&
                             _error.isEmpty &&
                             _requests.isNotEmpty) ...[
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(right: 20),
-                            child: _SectionTitle('My service requests'),
+                            child: Row(
+                              children: [
+                                const Expanded(
+                                  child: _SectionTitle('My service requests'),
+                                ),
+                                TextButton(
+                                  onPressed: _openMyServices,
+                                  child: const Text(
+                                    'View all',
+                                    style: TextStyle(
+                                      color: _brand,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 14),
                           SizedBox(
@@ -539,7 +553,7 @@ class _RequestPreviewCard extends StatelessWidget {
           border: Border.all(color: _line),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2E244D).withOpacity(0.05),
+              color: const Color(0xFF2E244D).withValues(alpha: 0.05),
               blurRadius: 14,
               offset: const Offset(0, 5),
             ),
@@ -602,105 +616,6 @@ class _RequestPreviewCard extends StatelessWidget {
   }
 }
 
-class _RequestDetailSheet extends StatelessWidget {
-  final ServiceRequestDetail detail;
-
-  const _RequestDetailSheet({required this.detail});
-
-  @override
-  Widget build(BuildContext context) {
-    final request = detail.request;
-    final title = detail.service?.title.isNotEmpty == true
-        ? detail.service!.title
-        : request.serviceTitle;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Service request',
-                    style: TextStyle(
-                      color: _ink,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, color: _muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _DetailLine(
-              label: 'Service',
-              value: title.isEmpty ? 'Service' : title,
-            ),
-            _DetailLine(label: 'Status', value: request.status),
-            _DetailLine(
-              label: 'Preferred date',
-              value: request.preferredStartDate,
-            ),
-            _DetailLine(label: 'Preferred time', value: request.preferredTime),
-            _DetailLine(
-              label: 'Delivery',
-              value: request.preferredDeliveryMode.replaceAll('_', ' '),
-            ),
-            _DetailLine(label: 'Notes', value: request.patientNotes),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DetailLine extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _DetailLine({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 118,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value.isEmpty ? '—' : value,
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _MiniStatus extends StatelessWidget {
   final String text;
 
@@ -746,7 +661,7 @@ class _FeaturedCard extends StatelessWidget {
           border: Border.all(color: _line),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2E244D).withOpacity(0.08),
+              color: const Color(0xFF2E244D).withValues(alpha: 0.08),
               blurRadius: 18,
               offset: const Offset(0, 8),
             ),
@@ -758,43 +673,51 @@ class _FeaturedCard extends StatelessWidget {
             SizedBox(
               height: 122,
               width: double.infinity,
-              child: CustomPaint(
-                painter: _PatternPainter(),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: 16,
-                      left: 14,
-                      child: _TopLabel(
-                        text: service.featured ? 'Featured' : 'Recommended',
-                        color: service.featured
-                            ? _brand
-                            : const Color(0xFF15915D),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (service.imageUrl.isNotEmpty)
+                    Image.network(
+                      service.imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          CustomPaint(painter: _PatternPainter()),
+                    )
+                  else
+                    CustomPaint(painter: _PatternPainter()),
+                  Container(color: Colors.white.withValues(alpha: 0.16)),
+                  Positioned(
+                    top: 16,
+                    left: 14,
+                    child: _TopLabel(
+                      text: service.featured ? 'Featured' : 'Recommended',
+                      color: service.featured
+                          ? _brand
+                          : const Color(0xFF15915D),
+                    ),
+                  ),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        service.heroLabel,
+                        style: const TextStyle(
+                          color: _brand,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                        ),
                       ),
                     ),
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.9),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          service.heroLabel,
-                          style: const TextStyle(
-                            color: _brand,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             Expanded(
@@ -871,7 +794,7 @@ class _ServiceTile extends StatelessWidget {
           border: Border.all(color: _line),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2E244D).withOpacity(0.05),
+              color: const Color(0xFF2E244D).withValues(alpha: 0.05),
               blurRadius: 14,
               offset: const Offset(0, 5),
             ),
@@ -1145,6 +1068,7 @@ class _Service {
   final List<String> highlights;
   final List<String> deliveryModes;
   final String preparationInstructions;
+  final String imageUrl;
   final bool featured;
   final bool recommended;
 
@@ -1164,6 +1088,7 @@ class _Service {
     required this.highlights,
     required this.deliveryModes,
     required this.preparationInstructions,
+    required this.imageUrl,
     this.featured = false,
     this.recommended = false,
   });
@@ -1192,6 +1117,7 @@ class _Service {
       highlights: item.highlights,
       deliveryModes: item.deliveryModes,
       preparationInstructions: item.preparationInstructions,
+      imageUrl: item.imageUrl,
       featured: item.featured,
       recommended: item.featured,
     );

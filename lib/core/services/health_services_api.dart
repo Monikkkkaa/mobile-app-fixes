@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import '../config/app_config.dart';
 import '../network/api_client.dart';
 import 'auth_service.dart';
 
@@ -35,6 +38,8 @@ class HealthServicesApi {
 
   Future<ServiceRequestItem> createMyRequest({
     required String serviceId,
+    String? patientId,
+    String? requestedForUserId,
     String? preferredStartDate,
     String? preferredTime,
     String? preferredDeliveryMode,
@@ -44,6 +49,9 @@ class HealthServicesApi {
     final token = await AuthService.instance.ensureAccessToken();
     final res = await ApiClient.instance.post('/api/v1/me/service-requests', {
       'service_id': serviceId,
+      if ((patientId ?? '').isNotEmpty) 'patient_id': patientId,
+      if ((requestedForUserId ?? '').isNotEmpty)
+        'requested_for_user_id': requestedForUserId,
       if ((preferredStartDate ?? '').isNotEmpty)
         'preferred_start_date': preferredStartDate,
       if ((preferredTime ?? '').isNotEmpty) 'preferred_time': preferredTime,
@@ -94,6 +102,47 @@ class HealthServicesApi {
     }
     return ServiceRequestDetail.fromJson(Map<String, dynamic>.from(data));
   }
+
+  Future<List<ServicePatientOption>> listRequestPatients() async {
+    final token = await AuthService.instance.ensureAccessToken();
+    final profileRes = await ApiClient.instance.get(
+      '/api/v1/profile',
+      token: token,
+    );
+    final profile = profileRes['data'] is Map
+        ? Map<String, dynamic>.from(profileRes['data'] as Map)
+        : <String, dynamic>{};
+
+    final patients = <ServicePatientOption>[];
+    final self = ServicePatientOption.fromJson(profile, relation: 'Self');
+    if (self.id.isNotEmpty) {
+      patients.add(self);
+    }
+
+    try {
+      final childrenRes = await ApiClient.instance.get(
+        '/api/v1/profile/children',
+        token: token,
+      );
+      final children = childrenRes['data'] is List
+          ? childrenRes['data'] as List
+          : const [];
+      for (final child in children.whereType<Map>()) {
+        final option = ServicePatientOption.fromJson(
+          Map<String, dynamic>.from(child),
+          relation: 'Child',
+        );
+        if (option.id.isNotEmpty &&
+            !patients.any((patient) => patient.id == option.id)) {
+          patients.add(option);
+        }
+      }
+    } catch (_) {
+      // Self is enough to keep the request flow usable if children fail to load.
+    }
+
+    return patients;
+  }
 }
 
 class HealthServiceItem {
@@ -115,6 +164,11 @@ class HealthServiceItem {
   final List<String> deliveryModes;
   final String preparationInstructions;
   final Map<String, dynamic> metadata;
+  final String imageUrl;
+  final String pricingType;
+  final String scheduleType;
+  final bool requiresFasting;
+  final bool showPreferenceDate;
 
   const HealthServiceItem({
     required this.id,
@@ -135,6 +189,11 @@ class HealthServiceItem {
     required this.deliveryModes,
     required this.preparationInstructions,
     required this.metadata,
+    required this.imageUrl,
+    required this.pricingType,
+    required this.scheduleType,
+    required this.requiresFasting,
+    required this.showPreferenceDate,
   });
 
   factory HealthServiceItem.fromJson(Map<String, dynamic> json) {
@@ -156,13 +215,24 @@ class HealthServiceItem {
       durationMinutes: _int(json['duration_minutes']),
       durationDays: _int(json['duration_days']),
       turnaroundDays: _int(json['turnaround_days']),
-      highlights: _stringList(json['highlights_json']),
-      tags: _stringList(json['tags_json']),
-      deliveryModes: _stringList(json['delivery_modes_json']),
+      highlights: _stringList(
+        json['highlights_json'],
+        fallback: json['highlights'],
+      ),
+      tags: _stringList(json['tags_json'], fallback: json['tags']),
+      deliveryModes: _stringList(
+        json['delivery_modes_json'],
+        fallback: json['delivery_modes'],
+      ),
       preparationInstructions: _string(json['preparation_instructions']),
       metadata: json['metadata_json'] is Map
           ? Map<String, dynamic>.from(json['metadata_json'] as Map)
           : <String, dynamic>{},
+      imageUrl: _absoluteUrl(_string(json['image_url'])),
+      pricingType: _string(json['pricing_type']),
+      scheduleType: _string(json['schedule_type']),
+      requiresFasting: json['requires_fasting'] == true,
+      showPreferenceDate: json['show_preference_date'] != false,
     );
   }
 
@@ -253,17 +323,69 @@ class HealthProviderItem {
   }
 }
 
+class ServicePatientOption {
+  final String id;
+  final String name;
+  final String relation;
+  final String email;
+  final String mobile;
+  final String profilePhoto;
+
+  const ServicePatientOption({
+    required this.id,
+    required this.name,
+    required this.relation,
+    required this.email,
+    required this.mobile,
+    required this.profilePhoto,
+  });
+
+  factory ServicePatientOption.fromJson(
+    Map<String, dynamic> json, {
+    required String relation,
+  }) {
+    final firstName = _string(json['f_name']);
+    final lastName = _string(json['l_name']);
+    final fullName = _string(json['name']).isNotEmpty
+        ? _string(json['name'])
+        : _string(json['full_name']);
+    final name = fullName.isNotEmpty ? fullName : '$firstName $lastName'.trim();
+    return ServicePatientOption(
+      id: _string(json['id']).isNotEmpty
+          ? _string(json['id'])
+          : _string(json['user_id']),
+      name: name.isNotEmpty ? name : 'Family member',
+      relation: relation,
+      email: _string(json['email']),
+      mobile: _string(json['mobile']),
+      profilePhoto: _absoluteUrl(_string(json['profile_photo'])),
+    );
+  }
+}
+
 class ServiceRequestItem {
   final String id;
   final String serviceId;
   final String serviceTitle;
   final String serviceType;
   final String status;
+  final String patientId;
+  final String patientName;
   final String preferredStartDate;
   final String preferredTime;
   final String preferredDeliveryMode;
+  final String scheduledAt;
+  final String deliveryMode;
+  final String serviceProviderId;
+  final String serviceProviderName;
+  final String serviceProviderPhone;
+  final String address;
+  final String onlineLink;
+  final String resultExpectedAt;
+  final String cancellationReason;
   final String patientNotes;
   final String createdAt;
+  final String updatedAt;
 
   const ServiceRequestItem({
     required this.id,
@@ -271,27 +393,89 @@ class ServiceRequestItem {
     required this.serviceTitle,
     required this.serviceType,
     required this.status,
+    required this.patientId,
+    required this.patientName,
     required this.preferredStartDate,
     required this.preferredTime,
     required this.preferredDeliveryMode,
+    required this.scheduledAt,
+    required this.deliveryMode,
+    required this.serviceProviderId,
+    required this.serviceProviderName,
+    required this.serviceProviderPhone,
+    required this.address,
+    required this.onlineLink,
+    required this.resultExpectedAt,
+    required this.cancellationReason,
     required this.patientNotes,
     required this.createdAt,
+    required this.updatedAt,
   });
 
   factory ServiceRequestItem.fromJson(Map<String, dynamic> json) {
+    final service = json['service'] is Map
+        ? Map<String, dynamic>.from(json['service'] as Map)
+        : const <String, dynamic>{};
+    final provider = json['service_provider'] is Map
+        ? Map<String, dynamic>.from(json['service_provider'] as Map)
+        : const <String, dynamic>{};
+    final patient = json['patient'] is Map
+        ? Map<String, dynamic>.from(json['patient'] as Map)
+        : const <String, dynamic>{};
+    final requestedFor = json['requested_for_user'] is Map
+        ? Map<String, dynamic>.from(json['requested_for_user'] as Map)
+        : const <String, dynamic>{};
+    final patientName = _firstNonEmpty([
+      json['patient_name'],
+      json['requested_for_name'],
+      requestedFor['name'],
+      patient['name'],
+      '${_string(patient['f_name'])} ${_string(patient['l_name'])}'.trim(),
+    ]);
+
     return ServiceRequestItem(
       id: _string(json['id']),
       serviceId: _string(json['service_id']),
-      serviceTitle: _string(json['service_title']),
-      serviceType: _string(json['service_type']),
+      serviceTitle: _firstNonEmpty([
+        json['service_title'],
+        json['title'],
+        service['title'],
+      ]),
+      serviceType: _firstNonEmpty([json['service_type'], service['type']]),
       status: _string(json['status']).isEmpty
           ? 'pending'
           : _string(json['status']),
+      patientId: _firstNonEmpty([
+        json['patient_id'],
+        json['requested_for_user_id'],
+        requestedFor['id'],
+        patient['id'],
+      ]),
+      patientName: patientName,
       preferredStartDate: _string(json['preferred_start_date']),
       preferredTime: _string(json['preferred_time']),
       preferredDeliveryMode: _string(json['preferred_delivery_mode']),
+      scheduledAt: _string(json['scheduled_at']),
+      deliveryMode: _string(json['delivery_mode']),
+      serviceProviderId: _firstNonEmpty([
+        json['service_provider_id'],
+        provider['id'],
+      ]),
+      serviceProviderName: _firstNonEmpty([
+        json['service_provider_name'],
+        provider['name'],
+      ]),
+      serviceProviderPhone: _firstNonEmpty([
+        json['service_provider_phone'],
+        provider['contact_phone'],
+      ]),
+      address: _firstNonEmpty([json['address'], provider['address']]),
+      onlineLink: _string(json['online_link']),
+      resultExpectedAt: _string(json['result_expected_at']),
+      cancellationReason: _string(json['cancellation_reason']),
       patientNotes: _string(json['patient_notes']),
       createdAt: _string(json['created_at']),
+      updatedAt: _string(json['updated_at']),
     );
   }
 
@@ -301,19 +485,50 @@ class ServiceRequestItem {
     serviceTitle: '',
     serviceType: '',
     status: 'pending',
+    patientId: '',
+    patientName: '',
     preferredStartDate: '',
     preferredTime: '',
     preferredDeliveryMode: '',
+    scheduledAt: '',
+    deliveryMode: '',
+    serviceProviderId: '',
+    serviceProviderName: '',
+    serviceProviderPhone: '',
+    address: '',
+    onlineLink: '',
+    resultExpectedAt: '',
+    cancellationReason: '',
     patientNotes: '',
     createdAt: '',
+    updatedAt: '',
   );
+
+  String get displayDeliveryMode {
+    final mode = deliveryMode.isNotEmpty ? deliveryMode : preferredDeliveryMode;
+    return mode.replaceAll('_', ' ');
+  }
+
+  String get displaySchedule {
+    if (scheduledAt.isNotEmpty) return scheduledAt;
+    final parts = [
+      if (preferredStartDate.isNotEmpty) preferredStartDate,
+      if (preferredTime.isNotEmpty) preferredTime,
+    ];
+    return parts.join(' · ');
+  }
 }
 
 class ServiceRequestDetail {
   final ServiceRequestItem request;
   final HealthServiceItem? service;
+  final HealthProviderItem? provider;
 
-  const ServiceRequestDetail({required this.request, required this.service});
+  const ServiceRequestDetail({
+    required this.request,
+    required this.service,
+    required this.provider,
+  });
 
   factory ServiceRequestDetail.fromJson(Map<String, dynamic> json) {
     final requestJson = json['request'] is Map ? json['request'] : json;
@@ -326,11 +541,24 @@ class ServiceRequestDetail {
               Map<String, dynamic>.from(json['service'] as Map),
             )
           : null,
+      provider: json['service_provider'] is Map
+          ? HealthProviderItem.fromJson(
+              Map<String, dynamic>.from(json['service_provider'] as Map),
+            )
+          : null,
     );
   }
 }
 
 String _string(Object? value) => value?.toString() ?? '';
+
+String _firstNonEmpty(List<Object?> values) {
+  for (final value in values) {
+    final text = _string(value).trim();
+    if (text.isNotEmpty) return text;
+  }
+  return '';
+}
 
 int? _int(Object? value) {
   if (value is int) return value;
@@ -338,12 +566,35 @@ int? _int(Object? value) {
   return int.tryParse(_string(value));
 }
 
-List<String> _stringList(Object? value) {
-  if (value is List) {
-    return value
+List<String> _stringList(Object? value, {Object? fallback}) {
+  final resolved = value ?? fallback;
+  if (resolved is String && resolved.trim().isNotEmpty) {
+    try {
+      final parsed = jsonDecode(resolved);
+      if (parsed is List) {
+        return parsed
+            .map((item) => item.toString())
+            .where((item) => item.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {
+      return resolved
+          .split(',')
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+  }
+  if (resolved is List) {
+    return resolved
         .map((item) => item.toString())
         .where((item) => item.isNotEmpty)
         .toList();
   }
   return const [];
+}
+
+String _absoluteUrl(String url) {
+  if (url.isEmpty || url.startsWith('http')) return url;
+  return '${AppConfig.baseUrl}$url';
 }
