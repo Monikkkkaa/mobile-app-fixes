@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/services/health_services_api.dart';
-import 'care_plan_screen.dart';
+import 'app_bottom_nav.dart';
 import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
 import 'profile_screen.dart';
@@ -34,9 +34,9 @@ class _AppsScreenState extends State<AppsScreen> {
     _ServiceCategory('Labs', 'labs'),
     _ServiceCategory('Preventive', 'preventive'),
     _ServiceCategory('Wellness', 'wellness'),
+    _ServiceCategory('Home Care', 'home_care'),
     _ServiceCategory('Diagnostics', 'diagnostics'),
     _ServiceCategory('Specialist', 'specialist'),
-    _ServiceCategory('Home Care', 'home_care'),
     _ServiceCategory('Physio', 'physiotherapy'),
     _ServiceCategory('Nutrition', 'nutrition'),
     _ServiceCategory('Mental Health', 'mental_health'),
@@ -136,28 +136,21 @@ class _AppsScreenState extends State<AppsScreen> {
   }
 
   void _onNavTap(int index) {
-    if (index == 0) {
+    if (index == appNavHome) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const DashboardScreen()),
       );
       return;
     }
-    if (index == 1) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const CarePlanScreen()),
-      );
-      return;
-    }
-    if (index == 2) {
+    if (index == appNavAppointments) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const DoctorsScreen(initialTab: 2)),
       );
       return;
     }
-    if (index == 4) {
+    if (index == appNavMore) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -186,11 +179,11 @@ class _AppsScreenState extends State<AppsScreen> {
               child: CustomScrollView(
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 22, 0, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 46, 0, 24),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate.fixed([
                         const _Header(),
-                        const SizedBox(height: 26),
+                        const SizedBox(height: 28),
                         _CategoryBar(
                           categories: _categories,
                           selectedIndex: _categoryIndex,
@@ -199,16 +192,16 @@ class _AppsScreenState extends State<AppsScreen> {
                             _loadServices();
                           },
                         ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 32),
                         const _SectionTitle('Featured & recommended'),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 18),
                         if (_loading)
                           const _LoadingPanel()
                         else if (_error.isNotEmpty)
                           _ErrorPanel(message: _error, onRetry: _loadServices)
                         else
                           SizedBox(
-                            height: 275,
+                            height: 340,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               padding: const EdgeInsets.only(right: 20),
@@ -226,17 +219,18 @@ class _AppsScreenState extends State<AppsScreen> {
                                 final service = list[index];
                                 return _FeaturedCard(
                                   service: service,
+                                  highlightAsRecommended: index.isOdd,
                                   onTap: () => _openService(service),
                                 );
                               },
                             ),
                           ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 32),
                         if (!_loading &&
                             _error.isEmpty &&
                             _requests.isNotEmpty) ...[
                           Padding(
-                            padding: EdgeInsets.only(right: 20),
+                            padding: const EdgeInsets.only(right: 20),
                             child: Row(
                               children: [
                                 const Expanded(
@@ -273,18 +267,18 @@ class _AppsScreenState extends State<AppsScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 32),
                         ],
                         const Padding(
                           padding: EdgeInsets.only(right: 20),
                           child: _SectionTitle('All services'),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 18),
                       ]),
                     ),
                   ),
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -338,17 +332,17 @@ class _Header extends StatelessWidget {
                   'Services',
                   style: TextStyle(
                     color: _ink,
-                    fontSize: 38,
+                    fontSize: 42,
                     fontWeight: FontWeight.w900,
                     height: 1,
                   ),
                 ),
-                SizedBox(height: 12),
+                SizedBox(height: 10),
                 Text(
                   'Curated, concierge-arranged care',
                   style: TextStyle(
                     color: _muted,
-                    fontSize: 18,
+                    fontSize: 19,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -380,12 +374,12 @@ class _CategoryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 48,
+      height: 52,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.only(right: 20),
         itemCount: categories.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 10),
+        separatorBuilder: (context, index) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
           final selected = selectedIndex == index;
           return GestureDetector(
@@ -393,13 +387,16 @@ class _CategoryBar extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              constraints: const BoxConstraints(minWidth: 68),
+              constraints: const BoxConstraints(minWidth: 76),
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
                 color: selected ? _ink : Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: selected ? _ink : _line, width: 1.2),
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(
+                  color: selected ? _ink : const Color(0xFFE8E5EF),
+                  width: 1.2,
+                ),
               ),
               child: Text(
                 categories[index].label,
@@ -407,9 +404,9 @@ class _CategoryBar extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: selected ? Colors.white : _muted,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  height: 1,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  height: 1.05,
                 ),
               ),
             ),
@@ -526,7 +523,7 @@ class _SectionTitle extends StatelessWidget {
       text,
       style: const TextStyle(
         color: Color(0xFF5F5B6E),
-        fontSize: 20,
+        fontSize: 19,
         fontWeight: FontWeight.w900,
       ),
     );
@@ -545,11 +542,11 @@ class _RequestPreviewCard extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        width: 250,
+        width: 270,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(color: _line),
           boxShadow: [
             BoxShadow(
@@ -643,9 +640,14 @@ class _MiniStatus extends StatelessWidget {
 
 class _FeaturedCard extends StatelessWidget {
   final _Service service;
+  final bool highlightAsRecommended;
   final VoidCallback onTap;
 
-  const _FeaturedCard({required this.service, required this.onTap});
+  const _FeaturedCard({
+    required this.service,
+    required this.highlightAsRecommended,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -653,17 +655,17 @@ class _FeaturedCard extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        width: 260,
+        width: 285,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(26),
           border: Border.all(color: _line),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2E244D).withValues(alpha: 0.08),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
+              color: const Color(0xFF2E244D).withValues(alpha: 0.09),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
@@ -671,58 +673,57 @@ class _FeaturedCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 122,
+              height: 145,
               width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (service.imageUrl.isNotEmpty)
-                    Image.network(
-                      service.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          CustomPaint(painter: _PatternPainter()),
-                    )
-                  else
+              child: ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
                     CustomPaint(painter: _PatternPainter()),
-                  Container(color: Colors.white.withValues(alpha: 0.16)),
-                  Positioned(
-                    top: 16,
-                    left: 14,
-                    child: _TopLabel(
-                      text: service.featured ? 'Featured' : 'Recommended',
-                      color: service.featured
-                          ? _brand
-                          : const Color(0xFF15915D),
+                    Container(color: Colors.white.withValues(alpha: 0.16)),
+                    Positioned(
+                      top: 18,
+                      left: 18,
+                      child: _TopLabel(
+                        text: highlightAsRecommended
+                            ? 'Recommended'
+                            : 'Featured',
+                        color: highlightAsRecommended
+                            ? const Color(0xFF15915D)
+                            : _brand,
+                      ),
                     ),
-                  ),
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        service.heroLabel,
-                        style: const TextStyle(
-                          color: _brand,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: 'monospace',
+                    Center(
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 185),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          service.heroLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _brand,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -734,7 +735,7 @@ class _FeaturedCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: _ink,
-                        fontSize: 21,
+                        fontSize: 20,
                         fontWeight: FontWeight.w900,
                         height: 1.1,
                       ),
@@ -759,7 +760,7 @@ class _FeaturedCard extends StatelessWidget {
                         const Icon(
                           Icons.arrow_forward,
                           color: _brand,
-                          size: 28,
+                          size: 27,
                         ),
                       ],
                     ),
@@ -790,7 +791,7 @@ class _ServiceTile extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(color: _line),
           boxShadow: [
             BoxShadow(
@@ -825,6 +826,7 @@ class _ServiceTile extends StatelessWidget {
                       color: _ink,
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
+                      height: 1.05,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -836,9 +838,10 @@ class _ServiceTile extends StatelessWidget {
                       color: _muted,
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
+                      height: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 9),
                   _StatusPill(text: service.badge),
                 ],
               ),
@@ -872,6 +875,8 @@ class _CategoryBadge extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             service.category,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: service.color,
               fontSize: 14,
@@ -892,8 +897,8 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(maxWidth: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      constraints: const BoxConstraints(maxWidth: 205),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: const Color(0xFFF5F1FA),
         borderRadius: BorderRadius.circular(18),
@@ -958,55 +963,12 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      (Icons.home_outlined, 'Home'),
-      (Icons.adjust_outlined, 'Care\nPlan'),
-      (Icons.calendar_today_outlined, 'Appts'),
-      (Icons.medication_outlined, 'Meds'),
-      (Icons.person_outline, 'You'),
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: _line)),
-      ),
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: List.generate(items.length, (index) {
-          final selected = index == 2;
-          return GestureDetector(
-            onTap: () => onTap(index),
-            behavior: HitTestBehavior.opaque,
-            child: SizedBox(
-              width: 62,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    items[index].$1,
-                    color: selected ? _brand : const Color(0xFFA4A0B2),
-                    size: 29,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    items[index].$2,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: selected ? _brand : const Color(0xFFA4A0B2),
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                      height: 1.05,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
-      ),
+    return AppBottomNav(
+      selectedIndex: appNavServices,
+      activeColor: _brand,
+      inactiveColor: const Color(0xFFA4A0B2),
+      borderColor: _line,
+      onTap: onTap,
     );
   }
 }

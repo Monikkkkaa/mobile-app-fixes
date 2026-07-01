@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
 import '../core/services/wearables_service.dart';
+import 'app_bottom_nav.dart';
+import 'apps_screen.dart';
+import 'doctors_screen.dart';
+import 'profile_screen.dart';
 
 const _brand = Color(0xFF5B2EC6);
 const _ink = Color(0xFF080711);
@@ -1009,44 +1013,36 @@ class _VitalsBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const items = [
-      (Icons.home_outlined, 'Home', true),
-      (Icons.calendar_today_outlined, 'Care', false),
-      (Icons.explore_outlined, 'Services', false),
-      (Icons.description_outlined, 'Records', false),
-      (Icons.person_outline, 'You', false),
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: _cardBorder)),
-      ),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: items.map((item) {
-          final active = item.$3;
-          return SizedBox(
-            width: 62,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(item.$1, color: active ? _brand : _muted, size: 23),
-                const SizedBox(height: 3),
-                Text(
-                  item.$2,
-                  style: TextStyle(
-                    color: active ? _brand : _muted,
-                    fontSize: 11,
-                    fontWeight: active ? FontWeight.w900 : FontWeight.w600,
-                  ),
-                ),
-              ],
+    return AppBottomNav(
+      selectedIndex: appNavHome,
+      activeColor: _brand,
+      inactiveColor: _muted,
+      borderColor: _cardBorder,
+      onTap: (index) {
+        if (index == appNavAppointments) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const DoctorsScreen(initialTab: 2),
             ),
           );
-        }).toList(),
-      ),
+        } else if (index == appNavServices) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const AppsScreen()),
+          );
+        } else if (index == appNavMore) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const Scaffold(
+                backgroundColor: Color(0xFFF8F8FB),
+                body: SafeArea(child: ProfileScreen()),
+              ),
+            ),
+          );
+        }
+      },
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/services/wearables_service.dart';
+import 'app_bottom_nav.dart';
 import 'apps_screen.dart';
 import 'care_plan_screen.dart';
 import 'doctors_screen.dart';
@@ -10,6 +12,31 @@ import 'profile_screen.dart';
 const _brand = Color(0xFF4B1FBF);
 const _brandLight = Color(0xFFEDE9FF);
 const _arcColor = Color(0xFF5A2FCC);
+const _careManagerPhone = '+919876543210';
+const _phoneChannel = MethodChannel('beyond100/phone');
+
+Future<void> _openCareManagerDialer(BuildContext context) async {
+  try {
+    await _phoneChannel.invokeMethod<void>('openDialer', {
+      'phoneNumber': _careManagerPhone,
+    });
+  } catch (error) {
+    if (!context.mounted) return;
+    final message = error is PlatformException
+        ? error.message ?? 'Unable to open phone dialer'
+        : 'Unable to open phone dialer';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+void _openCareManagerChat(BuildContext context) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const ComingSoonChatScreen()),
+  );
+}
 
 class DashboardScreen extends StatefulWidget {
   final String userName;
@@ -294,9 +321,15 @@ class _CareManagerStrip extends StatelessWidget {
               ],
             ),
           ),
-          _RoundActionButton(icon: Icons.phone_outlined, onTap: () {}),
+          _RoundActionButton(
+            icon: Icons.phone_outlined,
+            onTap: () => _openCareManagerDialer(context),
+          ),
           const SizedBox(width: 8),
-          _RoundActionButton(icon: Icons.chat_bubble_outline, onTap: () {}),
+          _RoundActionButton(
+            icon: Icons.chat_bubble_outline,
+            onTap: () => _openCareManagerChat(context),
+          ),
         ],
       ),
     );
@@ -832,7 +865,7 @@ class _CareManagerCard extends StatelessWidget {
                     child: _CareButton(
                       icon: Icons.phone_outlined,
                       label: 'Call',
-                      onTap: () {},
+                      onTap: () => _openCareManagerDialer(context),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -840,7 +873,7 @@ class _CareManagerCard extends StatelessWidget {
                     child: _CareButton(
                       icon: Icons.chat_bubble_outline,
                       label: 'Message',
-                      onTap: () {},
+                      onTap: () => _openCareManagerChat(context),
                     ),
                   ),
                 ],
@@ -1323,73 +1356,64 @@ class _SnapshotCard extends StatelessWidget {
 class _BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final items = [
-      (Icons.home_outlined, 'Home', true),
-      (Icons.event_available_outlined, 'Appointments', false),
-      (Icons.calendar_today_outlined, 'Schedule', false),
-      (Icons.work_outline, 'Services', false),
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF3F4F6), width: 1)),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: items.asMap().entries.map((entry) {
-          final i = entry.key;
-          final item = entry.value;
-          return GestureDetector(
-            onTap: () {
-              if (i == 1) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const DoctorsScreen()),
-                );
-              } else if (i == 2) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const DoctorsScreen(initialTab: 2),
-                  ),
-                );
-              } else if (i == 3) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AppsScreen()),
-                );
-              }
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  item.$1,
-                  color: item.$3 ? _brand : const Color(0xFF9CA3AF),
-                  size: 24,
-                ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 64,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      item.$2,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: item.$3 ? FontWeight.w700 : FontWeight.w400,
-                        color: item.$3 ? _brand : const Color(0xFF9CA3AF),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+    return AppBottomNav(
+      selectedIndex: appNavHome,
+      activeColor: _brand,
+      onTap: (index) {
+        if (index == appNavAppointments) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const DoctorsScreen(initialTab: 2),
             ),
           );
-        }).toList(),
+        } else if (index == appNavServices) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AppsScreen()),
+          );
+        } else if (index == appNavMore) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const Scaffold(
+                backgroundColor: Color(0xFFF8F8FB),
+                appBar: _ProfileAppBar(),
+                body: SafeArea(child: ProfileScreen()),
+              ),
+            ),
+          );
+        }
+      },
+    );
+  }
+}
+
+class ComingSoonChatScreen extends StatelessWidget {
+  const ComingSoonChatScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F4FA),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF5F4FA),
+        elevation: 0,
+        foregroundColor: const Color(0xFF1A1A2E),
+        title: const Text(
+          'Chat',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: const Center(
+        child: Text(
+          'Coming Soon...',
+          style: TextStyle(
+            color: Color(0xFF1A1A2E),
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
       ),
     );
   }

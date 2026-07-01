@@ -16,7 +16,11 @@ class HealthServicesApi {
     if (type != null && type.isNotEmpty) query['type'] = type;
     if (status.isNotEmpty) query['status'] = status;
     final suffix = query.isEmpty ? '' : '?${Uri(queryParameters: query).query}';
-    final res = await ApiClient.instance.get('/api/v1/services$suffix');
+    final token = await AuthService.instance.ensureAccessToken();
+    final res = await ApiClient.instance.get(
+      '/api/v1/services$suffix',
+      token: token,
+    );
     final data = res['data'];
     final list = data is List ? data : const [];
     return list
@@ -28,7 +32,11 @@ class HealthServicesApi {
   }
 
   Future<HealthServiceDetail> getService(String serviceId) async {
-    final res = await ApiClient.instance.get('/api/v1/services/$serviceId');
+    final token = await AuthService.instance.ensureAccessToken();
+    final res = await ApiClient.instance.get(
+      '/api/v1/services/$serviceId',
+      token: token,
+    );
     final data = res['data'];
     if (data is! Map) {
       throw const ApiException(0, 'Invalid service response');
