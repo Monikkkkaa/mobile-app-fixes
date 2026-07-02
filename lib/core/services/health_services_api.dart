@@ -165,6 +165,7 @@ class HealthServiceItem {
   final String preparationInstructions;
   final Map<String, dynamic> metadata;
   final String imageUrl;
+  final List<ServiceMediaItem> media;
   final String pricingType;
   final String scheduleType;
   final bool requiresFasting;
@@ -190,6 +191,7 @@ class HealthServiceItem {
     required this.preparationInstructions,
     required this.metadata,
     required this.imageUrl,
+    required this.media,
     required this.pricingType,
     required this.scheduleType,
     required this.requiresFasting,
@@ -197,6 +199,17 @@ class HealthServiceItem {
   });
 
   factory HealthServiceItem.fromJson(Map<String, dynamic> json) {
+    final media = _mediaList(
+      json['media_json'],
+      fallbackImage: _absoluteUrl(_string(json['image_url'])),
+    );
+    final imageUrl = _absoluteUrl(_string(json['image_url']));
+    final firstImage = media
+        .where((item) => item.isImage && item.url.isNotEmpty)
+        .map((item) => item.url)
+        .cast<String?>()
+        .firstWhere((url) => url != null, orElse: () => null);
+
     return HealthServiceItem(
       id: _string(json['id']),
       title: _string(json['title']),
@@ -228,7 +241,8 @@ class HealthServiceItem {
       metadata: json['metadata_json'] is Map
           ? Map<String, dynamic>.from(json['metadata_json'] as Map)
           : <String, dynamic>{},
-      imageUrl: _absoluteUrl(_string(json['image_url'])),
+      imageUrl: imageUrl.isNotEmpty ? imageUrl : firstImage ?? '',
+      media: media,
       pricingType: _string(json['pricing_type']),
       scheduleType: _string(json['schedule_type']),
       requiresFasting: json['requires_fasting'] == true,
@@ -288,6 +302,45 @@ class HealthServiceDetail {
           )
           .toList(),
     );
+  }
+}
+
+class ServiceMediaItem {
+  final String type;
+  final String source;
+  final String url;
+  final String name;
+
+  const ServiceMediaItem({
+    required this.type,
+    required this.source,
+    required this.url,
+    required this.name,
+  });
+
+  factory ServiceMediaItem.fromJson(Map<String, dynamic> json) {
+    final url = _absoluteUrl(_string(json['url']).trim());
+    final rawType = _string(json['type']).trim().toLowerCase();
+    final inferredType = _inferMediaType(url);
+    final type = rawType == 'video' || rawType == 'image'
+        ? rawType
+        : inferredType;
+
+    return ServiceMediaItem(
+      type: type,
+      source: _string(json['source']).trim(),
+      url: url,
+      name: _string(json['name']).trim(),
+    );
+  }
+
+  bool get isVideo => type == 'video';
+  bool get isImage => type == 'image';
+
+  String get displayName {
+    if (name.isNotEmpty) return name;
+    if (isVideo) return 'Service video';
+    return 'Service image';
   }
 }
 
@@ -592,6 +645,67 @@ List<String> _stringList(Object? value, {Object? fallback}) {
         .toList();
   }
   return const [];
+}
+
+List<ServiceMediaItem> _mediaList(
+  Object? value, {
+  required String fallbackImage,
+}) {
+  Object? resolved = value;
+  if (resolved is String && resolved.trim().isNotEmpty) {
+    try {
+      resolved = jsonDecode(resolved);
+    } catch (_) {
+      resolved = null;
+    }
+  }
+
+  final items = <ServiceMediaItem>[];
+  if (resolved is List) {
+    for (final item in resolved) {
+      if (item is Map) {
+        final media = ServiceMediaItem.fromJson(
+          Map<String, dynamic>.from(item),
+        );
+        if (media.url.isNotEmpty) items.add(media);
+      } else if (item is String && item.trim().isNotEmpty) {
+        final url = _absoluteUrl(item.trim());
+        items.add(
+          ServiceMediaItem(
+            type: _inferMediaType(url),
+            source: 'url',
+            url: url,
+            name: '',
+          ),
+        );
+      }
+    }
+  }
+
+  if (items.isEmpty && fallbackImage.isNotEmpty) {
+    items.add(
+      ServiceMediaItem(
+        type: 'image',
+        source: 'image_url',
+        url: fallbackImage,
+        name: 'Service image',
+      ),
+    );
+  }
+
+  return items;
+}
+
+String _inferMediaType(String url) {
+  final lower = url.toLowerCase();
+  final videoExtensions = ['.mp4', '.webm', '.mov', '.m4v', '.ogg'];
+  if (videoExtensions.any(lower.contains) ||
+      lower.contains('youtube.com') ||
+      lower.contains('youtu.be') ||
+      lower.contains('vimeo.com')) {
+    return 'video';
+  }
+  return 'image';
 }
 
 String _absoluteUrl(String url) {

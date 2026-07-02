@@ -111,6 +111,7 @@ class _AppsScreenState extends State<AppsScreen> {
           deliveryModes: service.deliveryModes,
           preparationInstructions: service.preparationInstructions,
           imageUrl: service.imageUrl,
+          media: service.media,
         ),
       ),
     );
@@ -805,11 +806,19 @@ class _ServiceTile extends StatelessWidget {
             Container(
               width: 58,
               height: 58,
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: service.tint,
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(service.icon, color: service.color, size: 30),
+              child: service.imageUrl.isNotEmpty
+                  ? Image.network(
+                      service.imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Icon(service.icon, color: service.color, size: 30),
+                    )
+                  : Icon(service.icon, color: service.color, size: 30),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -1069,6 +1078,7 @@ class _Service {
   final List<String> deliveryModes;
   final String preparationInstructions;
   final String imageUrl;
+  final List<ServiceMediaItem> media;
   final bool featured;
   final bool recommended;
 
@@ -1089,6 +1099,7 @@ class _Service {
     required this.deliveryModes,
     required this.preparationInstructions,
     required this.imageUrl,
+    required this.media,
     this.featured = false,
     this.recommended = false,
   });
@@ -1118,6 +1129,7 @@ class _Service {
       deliveryModes: item.deliveryModes,
       preparationInstructions: item.preparationInstructions,
       imageUrl: item.imageUrl,
+      media: item.media,
       featured: item.featured,
       recommended: item.featured,
     );

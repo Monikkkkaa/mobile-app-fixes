@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/services/health_services_api.dart';
+import 'service_requests_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _bg = Color(0xFFFAF9FE);
@@ -25,6 +27,7 @@ class ServiceDetailScreen extends StatelessWidget {
   final List<String> deliveryModes;
   final String preparationInstructions;
   final String imageUrl;
+  final List<ServiceMediaItem> media;
 
   const ServiceDetailScreen({
     super.key,
@@ -44,6 +47,7 @@ class ServiceDetailScreen extends StatelessWidget {
     required this.deliveryModes,
     required this.preparationInstructions,
     required this.imageUrl,
+    this.media = const [],
   });
 
   @override
@@ -85,6 +89,9 @@ class ServiceDetailScreen extends StatelessWidget {
         final displayImageUrl = apiService?.imageUrl.isNotEmpty == true
             ? apiService!.imageUrl
             : imageUrl;
+        final displayMedia = apiService?.media.isNotEmpty == true
+            ? apiService!.media
+            : media;
         final providers =
             snapshot.data?.providers ?? const <HealthProviderItem>[];
 
@@ -119,6 +126,7 @@ class ServiceDetailScreen extends StatelessWidget {
                         preparationInstructions: displayPrep,
                         providers: providers,
                         requiresFasting: apiService?.requiresFasting ?? false,
+                        media: displayMedia,
                       ),
                     ),
                   ),
@@ -244,6 +252,7 @@ class _DetailPanel extends StatelessWidget {
   final String preparationInstructions;
   final List<HealthProviderItem> providers;
   final bool requiresFasting;
+  final List<ServiceMediaItem> media;
 
   const _DetailPanel({
     required this.title,
@@ -261,6 +270,7 @@ class _DetailPanel extends StatelessWidget {
     required this.preparationInstructions,
     required this.providers,
     required this.requiresFasting,
+    required this.media,
   });
 
   @override
@@ -299,6 +309,10 @@ class _DetailPanel extends StatelessWidget {
               height: 1.35,
             ),
           ),
+          if (media.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _ServiceMediaGallery(media: media),
+          ],
           const SizedBox(height: 18),
           Row(
             children: [
@@ -397,6 +411,201 @@ class _DetailPanel extends StatelessWidget {
           const _CareManagerNote(),
         ],
       ),
+    );
+  }
+}
+
+class _ServiceMediaGallery extends StatefulWidget {
+  final List<ServiceMediaItem> media;
+
+  const _ServiceMediaGallery({required this.media});
+
+  @override
+  State<_ServiceMediaGallery> createState() => _ServiceMediaGalleryState();
+}
+
+class _ServiceMediaGalleryState extends State<_ServiceMediaGallery> {
+  int _selectedIndex = 0;
+
+  ServiceMediaItem get _selected => widget.media[_selectedIndex];
+
+  Future<void> _copyMediaLink(ServiceMediaItem media) async {
+    if (media.url.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: media.url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          media.isVideo ? 'Video link copied' : 'Media link copied',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.media.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionTitle('Service media'),
+        const SizedBox(height: 10),
+        GestureDetector(
+          onTap: () => _copyMediaLink(_selected),
+          child: Container(
+            height: 178,
+            width: double.infinity,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _line),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF2E244D).withValues(alpha: 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 7),
+                ),
+              ],
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_selected.isImage)
+                  Image.network(
+                    _selected.url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        CustomPaint(painter: _PatternPainter()),
+                  )
+                else
+                  CustomPaint(painter: _PatternPainter()),
+                if (_selected.isVideo)
+                  Container(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: _brand,
+                          size: 36,
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _selected.isVideo
+                              ? Icons.play_circle_outline
+                              : Icons.image_outlined,
+                          color: _brand,
+                          size: 17,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _selected.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: _ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Copy link',
+                          style: TextStyle(
+                            color: _brand,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (widget.media.length > 1) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 66,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: widget.media.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 9),
+              itemBuilder: (context, index) {
+                final item = widget.media[index];
+                final selected = index == _selectedIndex;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedIndex = index),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 78,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected ? _brand : _line,
+                        width: selected ? 2 : 1,
+                      ),
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (item.isImage)
+                          Image.network(
+                            item.url,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(color: const Color(0xFFF4EFFB)),
+                          )
+                        else
+                          Container(color: const Color(0xFFF4EFFB)),
+                        if (item.isVideo)
+                          const Center(
+                            child: Icon(
+                              Icons.play_circle_fill,
+                              color: _brand,
+                              size: 24,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -1095,7 +1304,7 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
       final date = _dates[_dateIndex];
       final selectedMember = _members[_memberIndex];
       final deliveryMode = _availableDeliveryModes[_deliveryIndex];
-      await HealthServicesApi.instance.createMyRequest(
+      final createdRequest = await HealthServicesApi.instance.createMyRequest(
         serviceId: widget.serviceId,
         patientId: selectedMember.id,
         requestedForUserId: selectedMember.id,
@@ -1106,7 +1315,19 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
       );
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
-      Navigator.pop(context);
+      if (createdRequest.id.isNotEmpty) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ServiceRequestDetailScreen(
+              requestId: createdRequest.id,
+              initialRequest: createdRequest,
+            ),
+          ),
+        );
+      } else {
+        Navigator.pop(context);
+      }
       messenger.showSnackBar(
         const SnackBar(content: Text('Service request submitted successfully')),
       );
