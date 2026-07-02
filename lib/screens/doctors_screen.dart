@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
+import 'app_bottom_nav.dart';
 import 'apps_screen.dart';
 import 'profile_screen.dart';
 import 'dashboard_screen.dart';
@@ -283,24 +284,22 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             ),
             // Bottom nav
             _BottomNav(
-              selectedIndex: _selectedTab,
+              selectedIndex: _selectedTab == 4 ? appNavMore : appNavAppointments,
               onTap: (i) {
-                if (i == 0) {
+                if (i == appNavHome) {
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(builder: (_) => const DashboardScreen()),
                   );
-                } else if (i == 1) {
-                  setState(() => _selectedTab = i);
-                } else if (i == 2) {
-                  setState(() => _selectedTab = i);
-                } else if (i == 3) {
+                } else if (i == appNavAppointments) {
+                  setState(() => _selectedTab = 2);
+                } else if (i == appNavServices) {
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const AppsScreen()),
                   );
                 } else {
-                  setState(() => _selectedTab = i);
+                  setState(() => _selectedTab = 4);
                 }
               },
             ),
@@ -996,58 +995,10 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      (Icons.home_outlined, 'Home'),
-      (Icons.event_available_outlined, 'Appointments'),
-      (Icons.calendar_today_outlined, 'Schedule'),
-      (Icons.work_outline, 'Services'),
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF3F4F6))),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(items.length, (i) {
-          final selected = i == selectedIndex;
-          return GestureDetector(
-            onTap: () => onTap(i),
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    items[i].$1,
-                    size: 22,
-                    color: selected ? _brand : const Color(0xFF9CA3AF),
-                  ),
-                  const SizedBox(height: 3),
-                  SizedBox(
-                    width: 64,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        items[i].$2,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                          color: selected ? _brand : const Color(0xFF9CA3AF),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
-      ),
+    return AppBottomNav(
+      selectedIndex: selectedIndex,
+      activeColor: _brand,
+      onTap: onTap,
     );
   }
 }
