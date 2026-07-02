@@ -48,6 +48,10 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   List<Map<String, dynamic>> _latestVitals = const [];
+  bool _wearablesConnected = false;
+  bool _connectingWearables = false;
+
+  bool get _wearablesSupported => WearablesService.instance.isSupportedPlatform;
 
   @override
   void initState() {
@@ -59,7 +63,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadVitals() async {
-    if (await WearablesService.instance.isConnected()) {
+    final connected = await WearablesService.instance.isConnected();
+    if (connected) {
       await WearablesService.instance.syncDelta();
     }
     final latest = await WearablesService.instance.latestReadings();
@@ -67,7 +72,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'spo2',
     );
     if (!mounted) return;
-    setState(() => _latestVitals = _replaceMetric(latest, latestSpo2));
+    setState(() {
+      _wearablesConnected = connected;
+      _latestVitals = _replaceMetric(latest, latestSpo2);
+    });
   }
 
   List<Map<String, dynamic>> _replaceMetric(
@@ -109,8 +117,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
     if (connect == true) {
-      await WearablesService.instance.requestPermissionsAndInitialSync();
+      await _connectWearables();
+    }
+  }
+
+  Future<void> _connectWearables() async {
+    if (!_wearablesSupported) return;
+    if (_connectingWearables) return;
+    setState(() => _connectingWearables = true);
+    try {
+      final granted =
+          await WearablesService.instance.requestPermissionsAndInitialSync();
       await _loadVitals();
+      if (!granted && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Health permission was not granted. You can try again from Health snapshot.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _connectingWearables = false);
     }
   }
 
@@ -139,12 +168,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 18),
                     InkWell(
                       borderRadius: BorderRadius.circular(8),
-                      onTap: () => _openWearables(context),
+                      onTap: _wearablesConnected
+                          ? () => _openWearables(context)
+                          : null,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Row(
-                          children: const [
-                            Expanded(
+                          children: [
+                            const Expanded(
                               child: Text(
                                 'Health snapshot',
                                 style: TextStyle(
@@ -156,7 +187,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                             Icon(
                               Icons.arrow_forward_ios_rounded,
-                              color: _brand,
+                              color: _wearablesConnected
+                                  ? _brand
+                                  : const Color(0xFFB9B6C7),
                               size: 16,
                             ),
                           ],
@@ -166,7 +199,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 12),
                     GestureDetector(
                       onTap: () => _openWearables(context),
-                      child: _HealthSnapshot(readings: _latestVitals),
+                      child: _HealthSnapshot(
+                        readings: _latestVitals,
+                        connected: _wearablesConnected,
+                        connecting: _connectingWearables,
+                        supported: _wearablesSupported,
+                        onConnect: _connectWearables,
+                      ),
                     ),
                   ],
                 ),
@@ -1189,12 +1228,30 @@ class _AppointmentCard extends StatelessWidget {
 }
 
 class _HealthSnapshot extends StatelessWidget {
-  const _HealthSnapshot({required this.readings});
+  const _HealthSnapshot({
+    required this.readings,
+    required this.connected,
+    required this.connecting,
+    required this.supported,
+    required this.onConnect,
+  });
 
   final List<Map<String, dynamic>> readings;
+  final bool connected;
+  final bool connecting;
+  final bool supported;
+  final VoidCallback onConnect;
 
   @override
   Widget build(BuildContext context) {
+    if (!connected) {
+      return _ConnectHealthSnapshot(
+        connecting: connecting,
+        supported: supported,
+        onConnect: onConnect,
+      );
+    }
+
     final byMetric = {for (final r in readings) r['metric']?.toString(): r};
     final heartRate = _value(byMetric['heart_rate']);
     final spo2Reading = byMetric['spo2'];
@@ -1258,6 +1315,106 @@ class _HealthSnapshot extends StatelessWidget {
     if (recordedAt == null) return false;
     return DateTime.now().toUtc().difference(recordedAt.toUtc()) >
         const Duration(hours: 24);
+  }
+}
+
+class _ConnectHealthSnapshot extends StatelessWidget {
+  const _ConnectHealthSnapshot({
+    required this.connecting,
+    required this.supported,
+    required this.onConnect,
+  });
+
+  final bool connecting;
+  final bool supported;
+  final VoidCallback onConnect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: _brandLight,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.health_and_safety_outlined,
+              color: _brand,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  supported ? 'Connect Health' : 'Open on mobile',
+                  style: TextStyle(
+                    color: Color(0xFF1A1A2E),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  supported
+                      ? 'Allow access to sync vitals.'
+                      : 'Health sync is available in the iPhone or Android app.',
+                  style: TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton(
+            onPressed: !supported || connecting ? null : onConnect,
+            style: FilledButton.styleFrom(
+              backgroundColor: _brand,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              minimumSize: const Size(76, 38),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: connecting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'Connect',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
