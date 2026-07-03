@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/services/health_services_api.dart';
@@ -1431,23 +1432,25 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
         patientNotes: _notesController.text.trim(),
       );
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
       if (createdRequest.id.isNotEmpty) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => ServiceRequestDetailScreen(
-              requestId: createdRequest.id,
-              initialRequest: createdRequest,
+            builder: (_) => ServiceRequestConfirmationScreen(
+              request: createdRequest,
+              serviceTitle: widget.title,
+              patientName: selectedMember.name,
+              deliveryLabel: _deliveryLabel(deliveryMode),
+              preferredLabel: '${date.$1} ${date.$2} - ${_times[_timeIndex]}',
             ),
           ),
         );
       } else {
         Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Service request submitted successfully')),
+        );
       }
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Service request submitted successfully')),
-      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1713,6 +1716,309 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
       ],
     );
   }
+}
+
+class ServiceRequestConfirmationScreen extends StatelessWidget {
+  final ServiceRequestItem request;
+  final String serviceTitle;
+  final String patientName;
+  final String deliveryLabel;
+  final String preferredLabel;
+
+  const ServiceRequestConfirmationScreen({
+    super.key,
+    required this.request,
+    required this.serviceTitle,
+    required this.patientName,
+    required this.deliveryLabel,
+    required this.preferredLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final service = request.serviceTitle.isNotEmpty
+        ? request.serviceTitle
+        : serviceTitle;
+    final patient = request.patientName.isNotEmpty
+        ? request.patientName
+        : patientName;
+    final deliveryMode = request.deliveryMode.isNotEmpty
+        ? request.deliveryMode
+        : request.preferredDeliveryMode;
+    final delivery = deliveryMode.isNotEmpty
+        ? _deliveryLabel(deliveryMode)
+        : deliveryLabel;
+    final preferred = _confirmationPreferred(request);
+    final summaryPreferred = preferred.isNotEmpty ? preferred : preferredLabel;
+
+    return Scaffold(
+      backgroundColor: _brand,
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(
+          statusBarColor: _brand,
+          systemNavigationBarColor: _brand,
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              const Positioned.fill(child: CustomPaint(painter: _SuccessArcPainter())),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxHeight < 720;
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 18, 28, 22),
+                    child: Column(
+                      children: [
+                        Spacer(flex: compact ? 2 : 3),
+                        const _SuccessMark(),
+                        SizedBox(height: compact ? 30 : 44),
+                        const Text(
+                          'Request received',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 43,
+                            height: 1.05,
+                            fontWeight: FontWeight.w500,
+                            fontFamily: 'Georgia',
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        const Text(
+                          'Amit, your Care Manager, will arrange the provider and timing and confirm with you - usually within a few hours.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFFE0D5FF),
+                            fontSize: 22,
+                            height: 1.42,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: compact ? 34 : 58),
+                        _ConfirmationSummaryCard(
+                          service: service,
+                          patient: patient,
+                          delivery: delivery,
+                          preferred: summaryPreferred,
+                        ),
+                        const Spacer(flex: 4),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 62,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ServiceRequestsScreen(),
+                                ),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: _brand,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: const Text(
+                              'View my requests',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SuccessMark extends StatelessWidget {
+  const _SuccessMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 96,
+      height: 96,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(Icons.check_rounded, color: Colors.white, size: 58),
+    );
+  }
+}
+
+class _ConfirmationSummaryCard extends StatelessWidget {
+  final String service;
+  final String patient;
+  final String delivery;
+  final String preferred;
+
+  const _ConfirmationSummaryCard({
+    required this.service,
+    required this.patient,
+    required this.delivery,
+    required this.preferred,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          _ConfirmationRow(label: 'Service', value: service),
+          _ConfirmationDivider(),
+          _ConfirmationRow(label: 'For', value: patient),
+          _ConfirmationDivider(),
+          _ConfirmationRow(label: 'Delivery', value: delivery),
+          _ConfirmationDivider(),
+          _ConfirmationRow(label: 'Preferred', value: preferred),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConfirmationRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _ConfirmationRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 104,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFFC9B9F4),
+                fontSize: 18,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              value.isEmpty ? 'Pending' : value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                height: 1.15,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConfirmationDivider extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 1,
+      margin: const EdgeInsets.only(left: 124),
+      color: Colors.white.withValues(alpha: 0.17),
+    );
+  }
+}
+
+class _SuccessArcPainter extends CustomPainter {
+  const _SuccessArcPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.10)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawArc(
+      Rect.fromCircle(
+        center: Offset(size.width * 0.34, size.height * 0.54),
+        radius: size.width * 0.24,
+      ),
+      2.85,
+      5.2,
+      false,
+      paint,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(
+        center: Offset(size.width * 0.79, size.height * 0.52),
+        radius: size.width * 0.30,
+      ),
+      2.85,
+      3.72,
+      false,
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+String _confirmationPreferred(ServiceRequestItem request) {
+  final date = _confirmationDate(request.preferredStartDate);
+  final time = _confirmationTitle(request.preferredTime);
+  final parts = [
+    if (date.isNotEmpty) date,
+    if (time.isNotEmpty) time,
+  ];
+  return parts.join(' - ');
+}
+
+String _confirmationDate(String value) {
+  if (value.isEmpty) return '';
+  try {
+    final date = DateTime.parse(value).toLocal();
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return '${weekdays[date.weekday - 1]} ${date.day}';
+  } catch (_) {
+    return value;
+  }
+}
+
+String _confirmationTitle(String value) {
+  final normalized = value.replaceAll('_', ' ').trim();
+  if (normalized.isEmpty) return '';
+  return normalized
+      .split(' ')
+      .where((part) => part.isNotEmpty)
+      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+      .join(' ');
 }
 
 class _LoadingRequestBox extends StatelessWidget {
