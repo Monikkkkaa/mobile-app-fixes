@@ -8,6 +8,7 @@ import 'doctors_screen.dart';
 import 'wearables_screen.dart';
 import 'notification_screen.dart';
 import 'menu_screen.dart';
+import 'profile_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _brandLight = Color(0xFFEDE9FF);
@@ -282,7 +283,7 @@ class _Header extends StatelessWidget {
         GestureDetector(
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const MenuScreen()),
+            MaterialPageRoute(builder: (_) => const ProfileDetailScreen()),
           ),
           child: CircleAvatar(
             radius: 19,

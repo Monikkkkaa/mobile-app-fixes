@@ -19,14 +19,20 @@ class _PageDef {
   });
 }
 
-enum _FieldKind { text, link, list, medication, linkList, json }
+enum _FieldKind { text, link, dropdown, multiSelect, radio, medication, linkList, json }
 
 class _FieldDef {
   final String key;
   final _FieldKind kind;
   final bool readOnly;
+  final List<String> options;
 
-  const _FieldDef(this.key, {this.kind = _FieldKind.text, this.readOnly = false});
+  const _FieldDef(
+    this.key, {
+    this.kind = _FieldKind.text,
+    this.readOnly = false,
+    this.options = const [],
+  });
 }
 
 class CompleteProfileScreen extends StatefulWidget {
@@ -77,7 +83,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         _FieldDef('id', readOnly: true),
         _FieldDef('f_name'),
         _FieldDef('l_name'),
-        _FieldDef('family_name'),
+        _FieldDef('email'),
+        _FieldDef('mobile'),
+        _FieldDef('alternate_mobile'),
         _FieldDef('roles', readOnly: true),
         _FieldDef('invitation_status', readOnly: true),
         _FieldDef('status', readOnly: true),
@@ -92,33 +100,29 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       subtitle: 'Basic identity and demographic details.',
       fields: [
         _FieldDef('dob'),
-        _FieldDef('gender'),
-        _FieldDef('blood_group'),
-        _FieldDef('marital_status'),
-        _FieldDef('nationality'),
+        _FieldDef('gender', kind: _FieldKind.dropdown, options: ['Male', 'Female']),
+        _FieldDef('blood_group', kind: _FieldKind.dropdown, options: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']),
+        _FieldDef('marital_status', kind: _FieldKind.dropdown, options: ['Single', 'Married', 'Divorced', 'Widowed']),
+        _FieldDef('nationality', kind: _FieldKind.dropdown, options: ['Indian', 'NRI', 'Other']),
         _FieldDef('aadhaar'),
         _FieldDef('aadhaar_file_url', kind: _FieldKind.link),
         _FieldDef('aadhaar_file_back_url', kind: _FieldKind.link),
         _FieldDef('occupation'),
-        _FieldDef('preferred_language'),
-        _FieldDef('add_under'),
-        _FieldDef('organDonorStatus'),
+        _FieldDef('preferred_language', kind: _FieldKind.multiSelect, options: ['English', 'Hindi', 'Gujarati', 'Marathi', 'Bengali']),
+        _FieldDef('organDonorStatus', kind: _FieldKind.radio, options: ['Yes', 'No', 'Not Sure']),
       ],
     ),
     _PageDef(
       title: 'Contact & Location',
       subtitle: 'How we reach you and where you live.',
       fields: [
-        _FieldDef('mobile'),
-        _FieldDef('alternate_mobile'),
-        _FieldDef('email'),
-        _FieldDef('communication_method', kind: _FieldKind.list),
+        _FieldDef('communication_method', kind: _FieldKind.multiSelect, options: ['Call', 'WhatsApp', 'Email', 'SMS']),
         _FieldDef('address'),
         _FieldDef('off_address'),
-        _FieldDef('city'),
-        _FieldDef('state'),
+        _FieldDef('city', kind: _FieldKind.dropdown, options: ['Ahmedabad', 'Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Kolkata', 'Mumbai', 'Pune', 'Other']),
+        _FieldDef('state', kind: _FieldKind.dropdown, options: ['Gujarat', 'Karnataka', 'Maharashtra', 'Delhi', 'Tamil Nadu', 'Telangana', 'West Bengal', 'Other']),
         _FieldDef('pin_code'),
-        _FieldDef('country'),
+        _FieldDef('country', kind: _FieldKind.dropdown, options: ['India', 'Other']),
         _FieldDef('emergency_contact_status'),
       ],
     ),
@@ -127,12 +131,12 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       subtitle: 'People to call in an emergency.',
       fields: [
         _FieldDef('primaryEmergencyContact.name'),
-        _FieldDef('primaryEmergencyContact.relationship'),
+        _FieldDef('primaryEmergencyContact.relationship', kind: _FieldKind.dropdown, options: ['Father', 'Mother', 'Spouse', 'Son', 'Daughter', 'Brother', 'Sister', 'Friend', 'Other']),
         _FieldDef('primaryEmergencyContact.mobile'),
         _FieldDef('primaryEmergencyContact.alternateMobile'),
         _FieldDef('primaryEmergencyContact.email'),
         _FieldDef('secondaryEmergencyContact.name'),
-        _FieldDef('secondaryEmergencyContact.relationship'),
+        _FieldDef('secondaryEmergencyContact.relationship', kind: _FieldKind.dropdown, options: ['Father', 'Mother', 'Spouse', 'Son', 'Daughter', 'Brother', 'Sister', 'Friend', 'Other']),
         _FieldDef('secondaryEmergencyContact.mobile'),
         _FieldDef('secondaryEmergencyContact.alternateMobile'),
         _FieldDef('secondaryEmergencyContact.email'),
@@ -144,7 +148,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       title: 'Health Conditions',
       subtitle: 'Medical history, allergies, and conditions.',
       fields: [
-        _FieldDef('health_conditions'),
+        _FieldDef('health_conditions', kind: _FieldKind.multiSelect, options: ['Diabetes', 'Hypertension', 'Cardiac Disease', 'Stroke', 'Kidney Disease', 'Asthma', 'COPD', 'Cancer', 'Arthritis', 'Osteoporosis', 'Parkinson\'s Disease', 'Alzheimer\'s / Dementia', 'Thyroid Disorder', 'Mental Health Conditions', 'Other']),
+        _FieldDef('yearDiagnosed', kind: _FieldKind.dropdown, options: ['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2015-2019', '2010-2014', 'Before 2010']),
+        _FieldDef('treatingDoctor'),
+        _FieldDef('currentStatus', kind: _FieldKind.dropdown, options: ['Active', 'Controlled', 'Resolved', 'Under Treatment', 'Monitoring', 'Recurring', 'Other']),
         _FieldDef('knownDrugAllergies'),
         _FieldDef('foodAllergies'),
         _FieldDef('environmentalAllergies'),
@@ -164,8 +171,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         _FieldDef('familyDoctor.hospital'),
         _FieldDef('familyDoctor.mobile'),
         _FieldDef('familyDoctor.email'),
-        _FieldDef('familyDoctor.specialty'),
-        _FieldDef('treatingSpecialists', kind: _FieldKind.json),
+        _FieldDef('familyDoctor.specialty', kind: _FieldKind.dropdown, options: ['Cardiologist', 'Diabetologist', 'Neurologist', 'Oncologist', 'Orthopedic', 'Other']),
+        _FieldDef('treatingSpecialists', kind: _FieldKind.multiSelect, options: ['Cardiologist', 'Diabetologist', 'Neurologist', 'Oncologist', 'Orthopedic', 'Other']),
       ],
     ),
     _PageDef(
@@ -191,27 +198,27 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         _FieldDef('lifestyle.height'),
         _FieldDef('lifestyle.weight'),
         _FieldDef('lifestyle.bmi'),
-        _FieldDef('lifestyle.smokingStatus'),
-        _FieldDef('lifestyle.alcoholConsumption'),
+        _FieldDef('lifestyle.smokingStatus', kind: _FieldKind.dropdown, options: ['Non-Smoker', 'Occasional', 'Regular Smoker', 'Former Smoker']),
+        _FieldDef('lifestyle.alcoholConsumption', kind: _FieldKind.dropdown, options: ['Non-Drinker', 'Occasional', 'Regular Drinker']),
         _FieldDef('lifestyle.sleepHours'),
-        _FieldDef('lifestyle.exerciseFrequency'),
-        _FieldDef('lifestyle.nutrition'),
+        _FieldDef('lifestyle.exerciseFrequency', kind: _FieldKind.dropdown, options: ['Rarely/Never', '1-2 times/week', '3-4 times/week', '5+ times/week']),
+        _FieldDef('lifestyle.nutrition', kind: _FieldKind.radio, options: ['Vegetarian', 'Eggetarian', 'Non-Vegetarian', 'Vegan']),
         _FieldDef('lifestyle.specialDiets'),
-        _FieldDef('lifestyle.wellnessInterests', kind: _FieldKind.list),
+        _FieldDef('lifestyle.wellnessInterests', kind: _FieldKind.multiSelect, options: ['Yoga', 'Meditation', 'Fitness Coaching', 'Weight Management', 'Healthy Aging Programs', 'Other']),
       ],
     ),
     _PageDef(
       title: 'Senior Care',
       subtitle: 'Mobility, support, and daily living assessment.',
       fields: [
-        _FieldDef('seniorCareAssessment.independentLivingStatus'),
-        _FieldDef('seniorCareAssessment.mobilityStatus'),
-        _FieldDef('seniorCareAssessment.fallHistory'),
+        _FieldDef('seniorCareAssessment.independentLivingStatus', kind: _FieldKind.dropdown, options: ['Fully Independent', 'Needs Some Assistance', 'Dependent']),
+        _FieldDef('seniorCareAssessment.mobilityStatus', kind: _FieldKind.dropdown, options: ['Walks Independently', 'Uses Cane/Walker', 'Wheelchair Bound', 'Bedbound']),
+        _FieldDef('seniorCareAssessment.fallHistory', kind: _FieldKind.dropdown, options: ['None', '1-2 times', '3+ times']),
         _FieldDef('seniorCareAssessment.walkingAidUsage'),
-        _FieldDef('seniorCareAssessment.hearingDifficulty'),
-        _FieldDef('seniorCareAssessment.visionDifficulty'),
+        _FieldDef('seniorCareAssessment.hearingDifficulty', kind: _FieldKind.dropdown, options: ['None', 'Mild', 'Uses Hearing Aid', 'Severe']),
+        _FieldDef('seniorCareAssessment.visionDifficulty', kind: _FieldKind.dropdown, options: ['None', 'Uses Glasses/Contacts', 'Severe/Blind']),
         _FieldDef('seniorCareAssessment.memoryConcerns'),
-        _FieldDef('seniorCareAssessment.dementiaDiagnosis'),
+        _FieldDef('seniorCareAssessment.dementiaDiagnosis', kind: _FieldKind.radio, options: ['Yes', 'No']),
         _FieldDef('seniorCareAssessment.caregiverSupport'),
         _FieldDef('seniorCareAssessment.nursingSupport'),
         _FieldDef('seniorCareAssessment.physiotherapy'),
@@ -243,10 +250,19 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     ),
     _PageDef(
       title: 'Devices',
-      subtitle: 'Connected wearables and home health devices.',
+      subtitle: 'Digital health records, wearables, and home health devices.',
       fields: [
-        _FieldDef('wearableDevices', kind: _FieldKind.json),
-        _FieldDef('homeDevices', kind: _FieldKind.json),
+        _FieldDef('medicalRecordsVault'),
+        _FieldDef('wearableDevices', kind: _FieldKind.multiSelect, options: ['Apple Watch', 'Fitbit', 'Garmin', 'Samsung Watch', 'Other']),
+        _FieldDef('homeDevices', kind: _FieldKind.multiSelect, options: ['BP Monitor', 'Glucometer', 'Pulse Oximeter', 'ECG Device', 'Weight Scale', 'Other']),
+      ],
+    ),
+    _PageDef(
+      title: 'Secondary Member',
+      subtitle: 'Add or link a family member under this profile.',
+      fields: [
+        _FieldDef('relationshipToPrimaryMember', kind: _FieldKind.dropdown, options: ['Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Other']),
+        _FieldDef('add_under', kind: _FieldKind.dropdown, options: ['Primary Profile', 'Family Plan', 'Care Plan', 'Other']),
       ],
     ),
   ];
@@ -360,6 +376,47 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   }
 
   String _formatLabel(String key) {
+    const customLabels = {
+      'f_name': 'First Name',
+      'l_name': 'Last Name',
+      'aadhaar': 'Aadhaar / Passport Number',
+      'address': 'Residential Address',
+      'off_address': 'Office Address',
+      'pin_code': 'PIN Code',
+      'primaryEmergencyContact.name': 'Primary Emergency Contact Name',
+      'primaryEmergencyContact.relationship': 'Primary Emergency Contact Relationship',
+      'primaryEmergencyContact.mobile': 'Primary Emergency Contact Mobile Number',
+      'primaryEmergencyContact.alternateMobile': 'Primary Emergency Contact Alternate Number',
+      'primaryEmergencyContact.email': 'Primary Emergency Contact Email',
+      'secondaryEmergencyContact.name': 'Secondary Emergency Contact Name',
+      'secondaryEmergencyContact.relationship': 'Secondary Emergency Contact Relationship',
+      'secondaryEmergencyContact.mobile': 'Secondary Emergency Contact Mobile Number',
+      'secondaryEmergencyContact.alternateMobile': 'Secondary Emergency Contact Alternate Number',
+      'secondaryEmergencyContact.email': 'Secondary Emergency Contact Email',
+      'health_conditions': 'Existing Medical Conditions',
+      'yearDiagnosed': 'Year Diagnosed',
+      'treatingDoctor': 'Treating Doctor',
+      'knownDrugAllergies': 'Known Drug Allergies',
+      'familyDoctor.name': 'Family Doctor Name',
+      'familyDoctor.hospital': 'Clinic / Hospital Name',
+      'familyDoctor.mobile': 'Doctor Mobile Number',
+      'familyDoctor.email': 'Doctor Email',
+      'familyDoctor.specialty': 'Doctor Specialty',
+      'preferredNetworks': 'Preferred Healthcare Network',
+      'healthInsurance.company': 'Insurance Company',
+      'healthInsurance.policyNumber': 'Policy Number',
+      'healthInsurance.sumInsured': 'Sum Insured',
+      'healthInsurance.coverageType': 'Coverage Type',
+      'healthInsurance.expiryDate': 'Expiry Date',
+      'corporateInsurance': 'Corporate Insurance Details',
+      'internationalInsurance': 'International Insurance Details',
+      'policyDocuments': 'Insurance Documents',
+      'medicalRecordsVault': 'Medical Records Vault',
+      'relationshipToPrimaryMember': 'Relationship to Primary Member',
+      'add_under': 'Add Under Profile',
+    };
+    final customLabel = customLabels[key];
+    if (customLabel != null) return customLabel;
     if (key.contains('.')) {
       final parts = key.split('.');
       return _formatLabel(parts.last);
@@ -394,6 +451,18 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     return val.toString();
   }
 
+  List<String> _getValueAsList(String key) {
+    final val = _getValue(key);
+    if (val is List) return val.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
+    if (val == null || val.toString().trim().isEmpty) return [];
+    return val
+        .toString()
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
   void _setValue(String key, dynamic value) {
     setState(() {
       if (!key.contains('.')) {
@@ -412,7 +481,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
   void _setValueFromString(String key, String value, _FieldKind kind) {
     switch (kind) {
-      case _FieldKind.list:
+      case _FieldKind.multiSelect:
         _setValue(
           key,
           value.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
@@ -707,12 +776,38 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         onChanged: (v) => _setValueFromString(field.key, v, field.kind),
       );
     }
+    if (field.kind == _FieldKind.dropdown) {
+      return _DropdownField(
+        label: _formatLabel(field.key),
+        value: _getValueAsString(field.key),
+        options: field.options,
+        readOnly: field.readOnly,
+        onChanged: (v) => _setValue(field.key, v),
+      );
+    }
+    if (field.kind == _FieldKind.radio) {
+      return _RadioField(
+        label: _formatLabel(field.key),
+        value: _getValueAsString(field.key),
+        options: field.options,
+        readOnly: field.readOnly,
+        onChanged: (v) => _setValue(field.key, v),
+      );
+    }
+    if (field.kind == _FieldKind.multiSelect) {
+      return _MultiSelectField(
+        label: _formatLabel(field.key),
+        values: _getValueAsList(field.key),
+        options: field.options,
+        readOnly: field.readOnly,
+        onChanged: (values) => _setValue(field.key, values),
+      );
+    }
     return _EditableField(
       label: _formatLabel(field.key),
       value: _getValueAsString(field.key),
       readOnly: field.readOnly,
       multiline: field.kind == _FieldKind.json,
-      hint: field.kind == _FieldKind.list ? 'Comma-separated values' : null,
       onChanged: (v) => _setValueFromString(field.key, v, field.kind),
     );
   }
@@ -790,6 +885,186 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DropdownField extends StatelessWidget {
+  final String label;
+  final String value;
+  final List<String> options;
+  final bool readOnly;
+  final ValueChanged<String> onChanged;
+
+  const _DropdownField({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.readOnly = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedValue = options.contains(value) ? value : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+        const SizedBox(height: 6),
+        if (readOnly)
+          Text(
+            value.isEmpty ? '-' : value,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E)),
+          )
+        else
+          DropdownButtonFormField<String>(
+            value: selectedValue,
+            isExpanded: true,
+            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _brand),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Select $label',
+              filled: true,
+              fillColor: const Color(0xFFF8F7FC),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFEDE9FA)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFEDE9FA)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: _brand),
+              ),
+            ),
+            items: options
+                .map(
+                  (option) => DropdownMenuItem<String>(
+                    value: option,
+                    child: Text(option, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (newValue) {
+              if (newValue != null) onChanged(newValue);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _RadioField extends StatelessWidget {
+  final String label;
+  final String value;
+  final List<String> options;
+  final bool readOnly;
+  final ValueChanged<String> onChanged;
+
+  const _RadioField({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.readOnly = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: options.map((option) {
+            final selected = value == option;
+            return ChoiceChip(
+              label: Text(option),
+              selected: selected,
+              onSelected: readOnly ? null : (_) => onChanged(option),
+              selectedColor: const Color(0xFFEDE9FA),
+              backgroundColor: const Color(0xFFF8F7FC),
+              side: BorderSide(color: selected ? _brand : const Color(0xFFEDE9FA)),
+              labelStyle: TextStyle(
+                color: selected ? _brand : const Color(0xFF1A1A2E),
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+}
+
+class _MultiSelectField extends StatelessWidget {
+  final String label;
+  final List<String> values;
+  final List<String> options;
+  final bool readOnly;
+  final ValueChanged<List<String>> onChanged;
+
+  const _MultiSelectField({
+    required this.label,
+    required this.values,
+    required this.options,
+    required this.onChanged,
+    this.readOnly = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: options.map((option) {
+            final selected = values.contains(option);
+            return FilterChip(
+              label: Text(option),
+              selected: selected,
+              onSelected: readOnly
+                  ? null
+                  : (isSelected) {
+                      final nextValues = [...values];
+                      if (isSelected) {
+                        nextValues.add(option);
+                      } else {
+                        nextValues.remove(option);
+                      }
+                      onChanged(nextValues);
+                    },
+              selectedColor: const Color(0xFFEDE9FA),
+              backgroundColor: const Color(0xFFF8F7FC),
+              checkmarkColor: _brand,
+              side: BorderSide(color: selected ? _brand : const Color(0xFFEDE9FA)),
+              labelStyle: TextStyle(
+                color: selected ? _brand : const Color(0xFF1A1A2E),
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            );
+          }).toList(),
+        ),
+        if (values.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Select one or more', style: TextStyle(fontSize: 13, color: Colors.grey.shade400)),
+          ),
+      ],
     );
   }
 }
