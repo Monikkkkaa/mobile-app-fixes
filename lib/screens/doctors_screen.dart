@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
 import 'app_bottom_nav.dart';
@@ -32,6 +33,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
 
   List<_Doctor> _doctors = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -48,69 +50,55 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   }
 
   Future<void> _fetchDoctors() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
-      final data = await ApiClient.instance.get(
-        '/api/v1/doctor',
-        token: AuthService.instance.accessToken,
-      );
-      if (data['status'] == true && data['data'] != null) {
-        final List<dynamic> doctorsData = data['data'];
-        setState(() {
-          _doctors = doctorsData.map((d) {
-            final title = d['title']?.toString() ?? 'Dr.';
-            final name = d['full_name']?.toString() ?? 'Unknown';
-            final exp = d['years_of_experience']?.toString() ?? '0';
-            final status = d['status']?.toString() == 'active';
-            final primarySpecialty =
-                d['primary_specialty']?.toString() ?? 'Specialist';
-            final specialty = primarySpecialty.isNotEmpty
-                ? primarySpecialty
-                : 'General Physician';
-
-            return _Doctor(
-              name: '$title $name'.trim(),
-              specialty: specialty,
-              hospital: 'Apollo Hospitals', // Placeholder
-              rating: 4.8, // Placeholder
-              reviews: 120, // Placeholder
-              experience: '$exp+ yrs exp',
-              languages: 'English, Hindi', // Placeholder
-              available: status,
-              nextSlot: 'Next: 3:30 PM', // Placeholder
-              avatarColor: const Color(0xFFEDE9FF),
-              avatarIconColor: const Color(0xFF9B8EC4),
-              tags: const [
-                DoctorTag(
-                  label: 'Video',
-                  icon: Icons.videocam_outlined,
-                  isPrimary: false,
-                ),
-                DoctorTag(
-                  label: 'In-Person',
-                  icon: Icons.check_circle_outline,
-                  isPrimary: true,
-                ),
-              ],
-              email: d['email']?.toString(),
-              mobile: d['mobile']?.toString(),
-              profilePhoto: d['profile_photo']?.toString(),
-              doctorUserId: () {
-                final id = (d['id'] ?? d['user_id'])?.toString();
-                debugPrint('Doctor keys: ${d.keys.toList()}, resolved ID: $id');
-                return id;
-              }(),
-            );
-          }).toList();
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
+      final token = await AuthService.instance.ensureAccessToken();
+      final data = await _getFirstSuccessful(['/api/v1/doctor', '/api/v1/doctors'], token: token);
+      final doctorsData = _extractList(data);
+      if (!mounted) return;
       setState(() {
+        _doctors = doctorsData.whereType<Map>().map((d) => _Doctor.fromJson(Map<String, dynamic>.from(d))).toList();
         _isLoading = false;
       });
-      // Handle error gracefully, maybe show a snackbar or fallback to hardcoded list
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = e.toString().replaceFirst(RegExp(r'ApiException\(\d+\): '), '');
+      });
       debugPrint('Error fetching doctors: $e');
     }
+  }
+
+  Future<Map<String, dynamic>> _getFirstSuccessful(List<String> paths, {String? token}) async {
+    Object? lastError;
+    for (final path in paths) {
+      try {
+        return await ApiClient.instance.get(path, token: token);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError ?? const ApiException(0, 'Unable to load doctors');
+  }
+
+  List<dynamic> _extractList(Map<String, dynamic> data) {
+    final raw = data['data'];
+    if (raw is List) return raw;
+    if (raw is Map) {
+      for (final key in ['doctors', 'items', 'results', 'data']) {
+        final value = raw[key];
+        if (value is List) return value;
+      }
+    }
+    for (final key in ['doctors', 'items', 'results']) {
+      final value = data[key];
+      if (value is List) return value;
+    }
+    return const [];
   }
 
   @override
@@ -257,6 +245,13 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                                     child: CircularProgressIndicator(
                                       color: _brand,
                                     ),
+                                  ),
+                                )
+                              : _error != null
+                              ? SliverFillRemaining(
+                                  child: _DoctorsErrorState(
+                                    message: _error!,
+                                    onRetry: _fetchDoctors,
                                   ),
                                 )
                               : _doctors.isEmpty
@@ -530,6 +525,49 @@ class _DoctorCard extends StatelessWidget {
   }
 }
 
+class _DoctorsErrorState extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _DoctorsErrorState({
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_off_rounded, size: 44, color: Color(0xFFD1D5DB)),
+            const SizedBox(height: 12),
+            const Text(
+              'Failed to load doctors',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Color(0xFF1A1A2E)),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Retry'),
+              style: ElevatedButton.styleFrom(backgroundColor: _brand),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Request Appointment Bottom Sheet ────────────────────────────────────────
 
 class _RequestAppointmentSheet extends StatefulWidget {
@@ -557,18 +595,31 @@ class _RequestAppointmentSheetState extends State<_RequestAppointmentSheet> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if ((widget.doctor.doctorUserId ?? '').isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Doctor ID is missing. Please refresh doctors and try again.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+      return;
+    }
     setState(() => _isSubmitting = true);
 
     try {
       debugPrint(
         'Submitting appointment request for doctor_id: ${widget.doctor.doctorUserId}',
       );
+      final token = await AuthService.instance.ensureAccessToken();
+      final appointmentType = _appointmentType.toLowerCase().replaceAll('-', '_');
       await ApiClient.instance.post('/api/v1/doctor-requests', {
-        'doctor_id': widget.doctor.doctorUserId ?? '',
+        'doctor_id': widget.doctor.doctorUserId,
         'patient_issue': _issueController.text.trim(),
+        'patient_description': _descriptionController.text.trim(),
         'description': _descriptionController.text.trim(),
-        'appointment_type': _appointmentType,
-      }, token: AuthService.instance.accessToken);
+        'appointment_type': appointmentType,
+        'appointment_mode': appointmentType,
+      }, token: token);
 
       if (mounted) {
         Navigator.of(context).pop();
@@ -1077,6 +1128,76 @@ class _Doctor {
     this.profilePhoto,
     this.doctorUserId,
   });
+
+  factory _Doctor.fromJson(Map<String, dynamic> json) {
+    final user = json['user'] is Map ? Map<String, dynamic>.from(json['user'] as Map) : const <String, dynamic>{};
+    final profile = json['profile'] is Map ? Map<String, dynamic>.from(json['profile'] as Map) : const <String, dynamic>{};
+    final title = _firstNonEmpty([json['title'], user['title'], 'Dr.']);
+    final fullName = _firstNonEmpty([
+      json['full_name'],
+      json['name'],
+      user['full_name'],
+      user['name'],
+      '${_string(json['f_name'])} ${_string(json['l_name'])}'.trim(),
+      '${_string(user['f_name'])} ${_string(user['l_name'])}'.trim(),
+      'Unknown',
+    ]);
+    final name = fullName.startsWith('Dr.') ? fullName : '$title $fullName'.trim();
+    final specialty = _firstNonEmpty([
+      json['primary_specialty'],
+      json['specialty'],
+      json['specialization'],
+      profile['primary_specialty'],
+      'General Physician',
+    ]);
+    final hospital = _firstNonEmpty([
+      json['hospital'],
+      json['clinic_name'],
+      json['clinic'],
+      json['organization'],
+      profile['hospital'],
+      'Clinic details unavailable',
+    ]);
+    final experience = _firstNonEmpty([
+      json['experience'],
+      json['years_of_experience'] == null ? null : '${json['years_of_experience']}+ yrs exp',
+      'Experience unavailable',
+    ]);
+    final languages = _formatList(_firstNonEmpty([json['languages'], json['known_languages'], profile['languages']]));
+    final rating = double.tryParse(_string(json['rating'])) ?? 4.8;
+    final reviews = int.tryParse(_string(json['reviews_count'] ?? json['reviews'])) ?? 0;
+    final status = _string(json['status']).toLowerCase();
+    final available = status.isEmpty || status == 'active' || status == 'available';
+    final id = _firstNonEmpty([
+      json['id'],
+      json['doctor_id'],
+      json['user_id'],
+      user['id'],
+      profile['id'],
+    ]);
+
+    return _Doctor(
+      name: name,
+      specialty: specialty,
+      hospital: hospital,
+      rating: rating,
+      reviews: reviews,
+      experience: experience,
+      languages: languages.isEmpty ? 'Languages unavailable' : languages,
+      available: available,
+      nextSlot: _firstNonEmpty([json['next_slot'], json['next_available_slot'], 'Next slot on request']),
+      avatarColor: const Color(0xFFEDE9FF),
+      avatarIconColor: const Color(0xFF9B8EC4),
+      tags: const [
+        DoctorTag(label: 'Video', icon: Icons.videocam_outlined, isPrimary: false),
+        DoctorTag(label: 'In-Person', icon: Icons.check_circle_outline, isPrimary: true),
+      ],
+      email: _firstNonEmpty([json['email'], user['email']]),
+      mobile: _firstNonEmpty([json['mobile'], json['phone'], user['mobile'], user['phone']]),
+      profilePhoto: _absoluteUrl(_firstNonEmpty([json['profile_photo'], user['profile_photo'], profile['profile_photo']])),
+      doctorUserId: id,
+    );
+  }
 }
 
 class DoctorTag {
@@ -1088,6 +1209,33 @@ class DoctorTag {
     required this.icon,
     required this.isPrimary,
   });
+}
+
+String _string(Object? value) => value?.toString().trim() ?? '';
+
+String _firstNonEmpty(List<Object?> values) {
+  for (final value in values) {
+    final text = _string(value);
+    if (text.isNotEmpty) return text;
+  }
+  return '';
+}
+
+String _formatList(String value) {
+  if (value.trim().isEmpty) return '';
+  try {
+    final parsed = jsonDecode(value);
+    if (parsed is List) {
+      return parsed.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(', ');
+    }
+  } catch (_) {}
+  return value;
+}
+
+String? _absoluteUrl(String value) {
+  if (value.isEmpty) return null;
+  if (value.startsWith('http')) return value;
+  return '${AppConfig.baseUrl}$value';
 }
 
 // ─── Appointment Request Model ────────────────────────────────────────────────
@@ -1109,15 +1257,28 @@ class _AppointmentRequest {
     required this.createdAt,
   });
 
-  factory _AppointmentRequest.fromJson(Map<String, dynamic> j) =>
-      _AppointmentRequest(
-        id: j['id']?.toString() ?? '',
-        doctorName: j['doctor_name']?.toString() ?? 'Unknown Doctor',
-        patientIssue: j['patient_issue']?.toString() ?? '',
-        patientDescription: j['patient_description']?.toString() ?? '',
-        status: j['status']?.toString() ?? 'sent',
-        createdAt: j['created_at']?.toString() ?? '',
-      );
+  factory _AppointmentRequest.fromJson(Map<String, dynamic> j) {
+    final doctor = j['doctor'] is Map ? Map<String, dynamic>.from(j['doctor'] as Map) : const <String, dynamic>{};
+    final doctorUser = doctor['user'] is Map ? Map<String, dynamic>.from(doctor['user'] as Map) : const <String, dynamic>{};
+    final doctorName = _firstNonEmpty([
+      j['doctor_name'],
+      doctor['full_name'],
+      doctor['name'],
+      doctorUser['full_name'],
+      doctorUser['name'],
+      '${_string(doctor['f_name'])} ${_string(doctor['l_name'])}'.trim(),
+      '${_string(doctorUser['f_name'])} ${_string(doctorUser['l_name'])}'.trim(),
+      'Unknown Doctor',
+    ]);
+    return _AppointmentRequest(
+      id: _firstNonEmpty([j['id'], j['request_id'], j['doctor_request_id']]),
+      doctorName: doctorName.startsWith('Dr.') ? doctorName : 'Dr. $doctorName',
+      patientIssue: _firstNonEmpty([j['patient_issue'], j['issue'], j['chief_complaint']]),
+      patientDescription: _firstNonEmpty([j['patient_description'], j['description'], j['notes']]),
+      status: _firstNonEmpty([j['status'], 'sent']),
+      createdAt: _firstNonEmpty([j['created_at'], j['requested_at'], j['updated_at']]),
+    );
+  }
 }
 
 // ─── Schedule Screen ──────────────────────────────────────────────────────────
@@ -1148,29 +1309,40 @@ class _ScheduleScreenState extends State<_ScheduleScreen> {
       _error = null;
     });
     try {
+      final token = await AuthService.instance.ensureAccessToken();
       final data = await ApiClient.instance.get(
         '/api/v1/doctor-requests/mine',
-        token: AuthService.instance.accessToken,
+        token: token,
       );
-      if (data['status'] == true && data['data'] != null) {
-        final list = data['data'] as List<dynamic>;
-        setState(() {
-          _requests = list
-              .map(
-                (e) => _AppointmentRequest.fromJson(e as Map<String, dynamic>),
-              )
-              .toList();
-          _isLoading = false;
-        });
-      } else {
-        setState(() => _isLoading = false);
-      }
+      final list = _extractAppointmentList(data);
+      if (!mounted) return;
+      setState(() {
+        _requests = list.whereType<Map>().map((e) => _AppointmentRequest.fromJson(Map<String, dynamic>.from(e))).toList();
+        _isLoading = false;
+      });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = e.toString();
+        _error = e.toString().replaceFirst(RegExp(r'ApiException\(\d+\): '), '');
       });
     }
+  }
+
+  List<dynamic> _extractAppointmentList(Map<String, dynamic> data) {
+    final raw = data['data'];
+    if (raw is List) return raw;
+    if (raw is Map) {
+      for (final key in ['requests', 'appointments', 'items', 'results', 'data']) {
+        final value = raw[key];
+        if (value is List) return value;
+      }
+    }
+    for (final key in ['requests', 'appointments', 'items', 'results']) {
+      final value = data[key];
+      if (value is List) return value;
+    }
+    return const [];
   }
 
   String _formatDate(String iso) {
@@ -1390,6 +1562,9 @@ class _RequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final statusText = request.status.trim().isEmpty
+        ? 'Sent'
+        : request.status[0].toUpperCase() + request.status.substring(1);
     return GestureDetector(
       onTap: () {
         Navigator.of(context).push(
@@ -1489,8 +1664,7 @@ class _RequestCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      request.status[0].toUpperCase() +
-                          request.status.substring(1),
+                      statusText,
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,

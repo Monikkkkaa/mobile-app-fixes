@@ -39,34 +39,57 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
       _error = null;
     });
     try {
+      final token = await AuthService.instance.ensureAccessToken();
       final data = await ApiClient.instance.get(
         '/api/v1/doctor-requests/${widget.requestId}',
-        token: AuthService.instance.accessToken,
+        token: token,
       );
-      if (data['status'] == true && data['data'] != null) {
-        setState(() {
-          _request = data['data']['request'] as Map<String, dynamic>?;
-          _user = data['data']['user']?['data'] as Map<String, dynamic>?;
-          _isLoading = false;
-        });
-      } else {
-        setState(() => _isLoading = false);
-      }
+      final detail = _extractDetail(data);
+      if (!mounted) return;
+      setState(() {
+        _request = detail.$1;
+        _user = detail.$2;
+        _isLoading = false;
+      });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = e.toString();
+        _error = e.toString().replaceFirst(RegExp(r'ApiException\(\d+\): '), '');
       });
     }
+  }
+
+  (Map<String, dynamic>?, Map<String, dynamic>?) _extractDetail(Map<String, dynamic> data) {
+    final raw = data['data'];
+    if (raw is Map) {
+      final body = Map<String, dynamic>.from(raw);
+      final request = body['request'] is Map
+          ? Map<String, dynamic>.from(body['request'] as Map)
+          : body['doctor_request'] is Map
+              ? Map<String, dynamic>.from(body['doctor_request'] as Map)
+              : body;
+      final userContainer = body['user'];
+      final user = userContainer is Map && userContainer['data'] is Map
+          ? Map<String, dynamic>.from(userContainer['data'] as Map)
+          : userContainer is Map
+              ? Map<String, dynamic>.from(userContainer)
+              : request['user'] is Map
+                  ? Map<String, dynamic>.from(request['user'] as Map)
+                  : null;
+      return (request, user);
+    }
+    return (null, null);
   }
 
   Future<void> _updateStatus(String status, String reason) async {
     setState(() => _isUpdating = true);
     try {
+      final token = await AuthService.instance.ensureAccessToken();
       await ApiClient.instance.patch(
         '/api/v1/doctor-appointments/${widget.requestId}/status',
         {'status': status, 'reason': reason},
-        token: AuthService.instance.accessToken,
+        token: token,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -86,6 +109,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
           ),
         );
         await _fetchDetail();
+        if (mounted) setState(() => _isUpdating = false);
       }
     } catch (e) {
       if (mounted) {
