@@ -4,7 +4,7 @@ import '../core/services/health_services_api.dart';
 import 'app_bottom_nav.dart';
 import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
-import 'profile_screen.dart';
+import 'menu_screen.dart';
 import 'service_detail_screen.dart';
 import 'service_requests_screen.dart';
 import 'wearable_screen.dart';
@@ -154,13 +154,7 @@ class _AppsScreenState extends State<AppsScreen> {
     if (index == appNavMore) {
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => const Scaffold(
-            backgroundColor: Color(0xFFF8F8FB),
-            appBar: _ProfileAppBar(),
-            body: SafeArea(child: ProfileScreen()),
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => const MenuScreen()),
       );
     }
   }
@@ -680,8 +674,20 @@ class _FeaturedCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    CustomPaint(painter: _PatternPainter()),
-                    Container(color: Colors.white.withValues(alpha: 0.16)),
+                    if (service.imageUrl.isNotEmpty)
+                      Image.network(
+                        service.imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            CustomPaint(painter: _PatternPainter()),
+                      )
+                    else
+                      CustomPaint(painter: _PatternPainter()),
+                    Container(
+                      color: service.imageUrl.isNotEmpty
+                          ? Colors.black.withValues(alpha: 0.12)
+                          : Colors.white.withValues(alpha: 0.16),
+                    ),
                     Positioned(
                       top: 18,
                       left: 18,
@@ -978,22 +984,6 @@ class _BottomNav extends StatelessWidget {
       inactiveColor: const Color(0xFFA4A0B2),
       borderColor: _line,
       onTap: onTap,
-    );
-  }
-}
-
-class _ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _ProfileAppBar();
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 0,
-      foregroundColor: _ink,
     );
   }
 }

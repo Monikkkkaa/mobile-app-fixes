@@ -4,7 +4,7 @@ import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
 import 'app_bottom_nav.dart';
 import 'apps_screen.dart';
-import 'profile_screen.dart';
+import 'menu_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointment_detail_screen.dart';
 
@@ -40,7 +40,12 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     _fetchDoctors();
   }
 
-  void _openProfile() => setState(() => _selectedTab = 4);
+  void _openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const MenuScreen()),
+    );
+  }
 
   Future<void> _fetchDoctors() async {
     try {
@@ -116,9 +121,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: _selectedTab == 4
-                  ? const ProfileScreen()
-                  : _selectedTab == 2
+              child: _selectedTab == 2
                   ? _ScheduleScreen(onProfileTap: _openProfile)
                   : CustomScrollView(
                       slivers: [
@@ -284,7 +287,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             ),
             // Bottom nav
             _BottomNav(
-              selectedIndex: _selectedTab == 4 ? appNavMore : appNavAppointments,
+              selectedIndex: appNavAppointments,
               onTap: (i) {
                 if (i == appNavHome) {
                   Navigator.pushReplacement(
@@ -299,7 +302,10 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                     MaterialPageRoute(builder: (_) => const AppsScreen()),
                   );
                 } else {
-                  setState(() => _selectedTab = 4);
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MenuScreen()),
+                  );
                 }
               },
             ),

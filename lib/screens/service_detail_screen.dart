@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
 
 import '../core/services/health_services_api.dart';
 import 'service_requests_screen.dart';
@@ -434,17 +434,12 @@ class _ServiceMediaGalleryState extends State<_ServiceMediaGallery> {
 
   ServiceMediaItem get _selected => widget.media[_selectedIndex];
 
-  Future<void> _copyMediaLink(ServiceMediaItem media) async {
-    if (media.url.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: media.url));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          media.isVideo ? 'Video link copied' : 'Media link copied',
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
+  void _previewVideo(ServiceMediaItem media) {
+    if (!media.isVideo || media.url.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.78),
+      builder: (_) => _VideoPreviewDialog(media: media),
     );
   }
 
@@ -458,7 +453,7 @@ class _ServiceMediaGalleryState extends State<_ServiceMediaGallery> {
         const _SectionTitle('Service media'),
         const SizedBox(height: 10),
         GestureDetector(
-          onTap: () => _copyMediaLink(_selected),
+          onTap: () => _previewVideo(_selected),
           child: Container(
             height: 178,
             width: double.infinity,
@@ -505,54 +500,6 @@ class _ServiceMediaGalleryState extends State<_ServiceMediaGallery> {
                       ),
                     ),
                   ),
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _selected.isVideo
-                              ? Icons.play_circle_outline
-                              : Icons.image_outlined,
-                          color: _brand,
-                          size: 17,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _selected.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: _ink,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Copy link',
-                          style: TextStyle(
-                            color: _brand,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -611,6 +558,171 @@ class _ServiceMediaGalleryState extends State<_ServiceMediaGallery> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _VideoPreviewDialog extends StatefulWidget {
+  final ServiceMediaItem media;
+
+  const _VideoPreviewDialog({required this.media});
+
+  @override
+  State<_VideoPreviewDialog> createState() => _VideoPreviewDialogState();
+}
+
+class _VideoPreviewDialogState extends State<_VideoPreviewDialog> {
+  late final VideoPlayerController _controller;
+  late final Future<void> _initialize;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.media.url));
+    _initialize = _controller.initialize().then((_) {
+      _controller
+        ..setLooping(true)
+        ..play();
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 34),
+      backgroundColor: Colors.transparent,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: ColoredBox(
+          color: Colors.black,
+          child: Stack(
+            children: [
+              FutureBuilder<void>(
+                future: _initialize,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const SizedBox(
+                      height: 260,
+                      child: Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError || !_controller.value.isInitialized) {
+                    return const SizedBox(
+                      height: 260,
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'Unable to preview this video.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  return AspectRatio(
+                    aspectRatio: _controller.value.aspectRatio,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        VideoPlayer(_controller),
+                        _VideoControls(controller: _controller),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: IconButton.filled(
+                  onPressed: () => Navigator.maybePop(context),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: 0.48),
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Close',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VideoControls extends StatefulWidget {
+  final VideoPlayerController controller;
+
+  const _VideoControls({required this.controller});
+
+  @override
+  State<_VideoControls> createState() => _VideoControlsState();
+}
+
+class _VideoControlsState extends State<_VideoControls> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onVideoChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onVideoChanged);
+    super.dispose();
+  }
+
+  void _onVideoChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _togglePlayback() {
+    widget.controller.value.isPlaying
+        ? widget.controller.pause()
+        : widget.controller.play();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = widget.controller.value;
+    return Positioned.fill(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _togglePlayback,
+        child: AnimatedOpacity(
+          opacity: value.isPlaying ? 0 : 1,
+          duration: const Duration(milliseconds: 180),
+          child: ColoredBox(
+            color: Colors.black.withValues(alpha: 0.24),
+            child: Center(
+              child: Icon(
+                value.isPlaying
+                    ? Icons.pause_circle_filled
+                    : Icons.play_circle_filled,
+                color: Colors.white,
+                size: 62,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -8,7 +8,7 @@ import '../core/services/wearables_service.dart';
 import 'app_bottom_nav.dart';
 import 'apps_screen.dart';
 import 'doctors_screen.dart';
-import 'profile_screen.dart';
+import 'menu_screen.dart';
 
 const _brand = Color(0xFF5B2EC6);
 const _ink = Color(0xFF080711);
@@ -1034,12 +1034,7 @@ class _VitalsBottomNav extends StatelessWidget {
         } else if (index == appNavMore) {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const Scaffold(
-                backgroundColor: Color(0xFFF8F8FB),
-                body: SafeArea(child: ProfileScreen()),
-              ),
-            ),
+            MaterialPageRoute(builder: (_) => const MenuScreen()),
           );
         }
       },

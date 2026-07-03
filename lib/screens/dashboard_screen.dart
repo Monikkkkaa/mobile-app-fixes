@@ -7,7 +7,7 @@ import 'care_plan_screen.dart';
 import 'doctors_screen.dart';
 import 'wearables_screen.dart';
 import 'notification_screen.dart';
-import 'profile_screen.dart';
+import 'menu_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _brandLight = Color(0xFFEDE9FF);
@@ -282,13 +282,7 @@ class _Header extends StatelessWidget {
         GestureDetector(
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const Scaffold(
-                backgroundColor: Color(0xFFF8F8FB),
-                appBar: _ProfileAppBar(),
-                body: SafeArea(child: ProfileScreen()),
-              ),
-            ),
+            MaterialPageRoute(builder: (_) => const MenuScreen()),
           ),
           child: CircleAvatar(
             radius: 19,
@@ -300,22 +294,6 @@ class _Header extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _ProfileAppBar();
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 0,
-      foregroundColor: const Color(0xFF1A1A2E),
     );
   }
 }
@@ -1532,13 +1510,7 @@ class _BottomNav extends StatelessWidget {
         } else if (index == appNavMore) {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const Scaffold(
-                backgroundColor: Color(0xFFF8F8FB),
-                appBar: _ProfileAppBar(),
-                body: SafeArea(child: ProfileScreen()),
-              ),
-            ),
+            MaterialPageRoute(builder: (_) => const MenuScreen()),
           );
         }
       },

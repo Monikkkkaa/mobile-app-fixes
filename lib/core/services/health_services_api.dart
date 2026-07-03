@@ -207,11 +207,18 @@ class HealthServiceItem {
   });
 
   factory HealthServiceItem.fromJson(Map<String, dynamic> json) {
+    final imageUrls = _imageUrls([
+      json['images'],
+      json['images_json'],
+      json['image'],
+      json['image_url'],
+      json['cover_image'],
+      json['cover_image_url'],
+    ]);
     final media = _mediaList(
       json['media_json'],
-      fallbackImage: _absoluteUrl(_string(json['image_url'])),
+      fallbackImages: imageUrls,
     );
-    final imageUrl = _absoluteUrl(_string(json['image_url']));
     final firstImage = media
         .where((item) => item.isImage && item.url.isNotEmpty)
         .map((item) => item.url)
@@ -249,7 +256,7 @@ class HealthServiceItem {
       metadata: json['metadata_json'] is Map
           ? Map<String, dynamic>.from(json['metadata_json'] as Map)
           : <String, dynamic>{},
-      imageUrl: imageUrl.isNotEmpty ? imageUrl : firstImage ?? '',
+      imageUrl: firstImage ?? '',
       media: media,
       pricingType: _string(json['pricing_type']),
       scheduleType: _string(json['schedule_type']),
@@ -657,7 +664,7 @@ List<String> _stringList(Object? value, {Object? fallback}) {
 
 List<ServiceMediaItem> _mediaList(
   Object? value, {
-  required String fallbackImage,
+  required List<String> fallbackImages,
 }) {
   Object? resolved = value;
   if (resolved is String && resolved.trim().isNotEmpty) {
@@ -690,18 +697,64 @@ List<ServiceMediaItem> _mediaList(
     }
   }
 
-  if (items.isEmpty && fallbackImage.isNotEmpty) {
+  for (final imageUrl in fallbackImages) {
+    if (imageUrl.isEmpty || items.any((item) => item.url == imageUrl)) {
+      continue;
+    }
     items.add(
       ServiceMediaItem(
         type: 'image',
-        source: 'image_url',
-        url: fallbackImage,
+        source: 'service_image',
+        url: imageUrl,
         name: 'Service image',
       ),
     );
   }
 
   return items;
+}
+
+List<String> _imageUrls(List<Object?> values) {
+  final urls = <String>[];
+
+  void addUrl(Object? value) {
+    if (value is Map) {
+      addUrl(value['url'] ?? value['image_url'] ?? value['src'] ?? value['path']);
+      return;
+    }
+    final url = _absoluteUrl(_string(value).trim());
+    if (url.isEmpty || _inferMediaType(url) != 'image' || urls.contains(url)) {
+      return;
+    }
+    urls.add(url);
+  }
+
+  void addValue(Object? value) {
+    Object? resolved = value;
+    if (resolved is String && resolved.trim().isNotEmpty) {
+      final text = resolved.trim();
+      try {
+        resolved = jsonDecode(text);
+      } catch (_) {
+        if (text.contains(',')) {
+          resolved = text.split(',');
+        }
+      }
+    }
+
+    if (resolved is List) {
+      for (final item in resolved) {
+        addValue(item);
+      }
+    } else {
+      addUrl(resolved);
+    }
+  }
+
+  for (final value in values) {
+    addValue(value);
+  }
+  return urls;
 }
 
 String _inferMediaType(String url) {
