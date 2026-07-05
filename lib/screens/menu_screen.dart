@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
+import '../core/services/health_services_api.dart';
+import '../core/services/wearables_service.dart';
 import 'app_bottom_nav.dart';
 import 'apps_screen.dart';
+import 'care_plan_screen.dart';
 import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
 import 'notification_screen.dart';
@@ -14,8 +18,92 @@ const _muted = Color(0xFF8B8798);
 const _bg = Color(0xFFF8F7FB);
 const _line = Color(0xFFE9E6F1);
 
-class MenuScreen extends StatelessWidget {
+class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
+
+  @override
+  State<MenuScreen> createState() => _MenuScreenState();
+}
+
+class _MenuScreenState extends State<MenuScreen> {
+  Map<String, dynamic> _profile = {};
+  List<Map<String, dynamic>> _latestVitals = const [];
+  List<Map<String, dynamic>> _carePlans = const [];
+  List<Map<String, dynamic>> _careActions = const [];
+  List<ServiceRequestItem> _serviceRequests = const [];
+  List<Map<String, dynamic>> _appointmentRequests = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMenuData();
+  }
+
+  Future<void> _loadMenuData() async {
+    final results = await Future.wait<Object?>([
+      _safeLoad(() => AuthService.instance.getProfile()),
+      _safeLoad(() => WearablesService.instance.latestReadings()),
+      _safeLoad(() => AuthService.instance.getCarePlans()),
+      _safeLoad(() => AuthService.instance.getTodayCareActions()),
+      _safeLoad(() => HealthServicesApi.instance.listMyRequests()),
+      _safeLoad(_loadAppointmentRequests),
+    ]);
+
+    if (!mounted) return;
+    setState(() {
+      _profile = results[0] is Map
+          ? Map<String, dynamic>.from(results[0] as Map)
+          : <String, dynamic>{};
+      _latestVitals = _mapList(results[1]);
+      _carePlans = _mapList(results[2]);
+      _careActions = _mapList(results[3]);
+      _serviceRequests = results[4] is List<ServiceRequestItem>
+          ? results[4] as List<ServiceRequestItem>
+          : const [];
+      _appointmentRequests = _mapList(results[5]);
+    });
+  }
+
+  Future<Object?> _safeLoad(Future<Object?> Function() load) async {
+    try {
+      return await load();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadAppointmentRequests() async {
+    final token = await AuthService.instance.ensureAccessToken();
+    final data = await ApiClient.instance.get(
+      '/api/v1/doctor-requests/mine',
+      token: token,
+    );
+    return _extractList(data);
+  }
+
+  List<Map<String, dynamic>> _mapList(Object? value) {
+    if (value is! List) return const [];
+    return value
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  List<Map<String, dynamic>> _extractList(Map<String, dynamic> data) {
+    final raw = data['data'];
+    if (raw is List) return _mapList(raw);
+    if (raw is Map) {
+      for (final key in ['requests', 'appointments', 'items', 'results', 'data']) {
+        final value = raw[key];
+        if (value is List) return _mapList(value);
+      }
+    }
+    for (final key in ['requests', 'appointments', 'items', 'results']) {
+      final value = data[key];
+      if (value is List) return _mapList(value);
+    }
+    return const [];
+  }
 
   void _open(BuildContext context, Widget screen, {bool replace = false}) {
     final route = MaterialPageRoute(builder: (_) => screen);
@@ -47,8 +135,14 @@ class MenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = AuthService.instance.userName;
+    final name = _firstNonEmpty([
+      _profile['name'],
+      _profile['full_name'],
+      '${_string(_profile['f_name'])} ${_string(_profile['l_name'])}'.trim(),
+      AuthService.instance.userName,
+    ]);
     final initials = _initials(name);
+    final careManager = _careManagerName(_profile);
 
     return Scaffold(
       backgroundColor: _bg,
@@ -63,15 +157,21 @@ class MenuScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   const _AskSageBanner(),
                   const SizedBox(height: 12),
-                  const _UpcomingCard(),
+                  _UpcomingCard(
+                    appointments: _appointmentRequests,
+                    serviceRequests: _serviceRequests,
+                  ),
                   const SizedBox(height: 12),
-                  const _VitalsRow(),
+                  _VitalsRow(readings: _latestVitals),
                   const SizedBox(height: 12),
-                  const _PrioritiesCard(),
+                  _PrioritiesCard(
+                    readings: _latestVitals,
+                    careActions: _careActions,
+                  ),
                   const SizedBox(height: 12),
-                  const _GoalsCard(),
+                  _GoalsCard(carePlans: _carePlans),
                   const SizedBox(height: 12),
-                  const _MedicationCard(),
+                  _MedicationCard(careActions: _careActions),
                   const SizedBox(height: 24),
                   const _SectionLabel('Everything else'),
                   const SizedBox(height: 10),
@@ -82,7 +182,11 @@ class MenuScreen extends StatelessWidget {
                         iconColor: const Color(0xFF188EA2),
                         iconBg: const Color(0xFFE6F5F7),
                         title: 'Lab results',
-                        subtitle: 'HbA1c 8.2% · 01 Jun',
+                        subtitle: _latestReadingSubtitle(
+                          _latestVitals,
+                          'blood_glucose',
+                          fallback: 'HbA1c 8.2% · 01 Jun',
+                        ),
                         onTap: () => _showPlaceholder(
                           context,
                           'Lab results',
@@ -94,12 +198,33 @@ class MenuScreen extends StatelessWidget {
                         iconColor: const Color(0xFF777988),
                         iconBg: const Color(0xFFF0F0F3),
                         title: 'Health records',
-                        subtitle: 'ABHA linked',
+                        subtitle: _healthRecordsSubtitle(_profile),
                         onTap: () => _showPlaceholder(
                           context,
                           'Health records',
                           Icons.description_outlined,
                         ),
+                      ),
+                      _MenuTileData(
+                        icon: Icons.local_hospital_outlined,
+                        iconColor: const Color(0xFF3158B7),
+                        iconBg: const Color(0xFFEAF0FF),
+                        title: 'Book doctor',
+                        subtitle: 'Find doctors & request appointments',
+                        onTap: () =>
+                            _open(context, const DoctorsScreen(initialTab: 1)),
+                      ),
+                      _MenuTileData(
+                        icon: Icons.assignment_outlined,
+                        iconColor: const Color(0xFF5B2EC6),
+                        iconBg: const Color(0xFFF0EAFB),
+                        title: 'Care plan',
+                        subtitle: _carePlanSubtitle(
+                          _carePlans,
+                          _careActions,
+                          fallback: 'Plans, tasks & daily check-ins',
+                        ),
+                        onTap: () => _open(context, const CarePlanScreen()),
                       ),
                       _MenuTileData(
                         icon: Icons.explore_outlined,
@@ -114,7 +239,7 @@ class MenuScreen extends StatelessWidget {
                         iconColor: const Color(0xFF229A6F),
                         iconBg: const Color(0xFFE8F7F1),
                         title: 'My care team',
-                        subtitle: 'Amit Patel · care manager',
+                        subtitle: '$careManager · care manager',
                         onTap: () =>
                             _open(context, const DoctorsScreen(initialTab: 1)),
                       ),
@@ -360,10 +485,19 @@ class _AskSageBanner extends StatelessWidget {
 }
 
 class _UpcomingCard extends StatelessWidget {
-  const _UpcomingCard();
+  final List<Map<String, dynamic>> appointments;
+  final List<ServiceRequestItem> serviceRequests;
+
+  const _UpcomingCard({
+    required this.appointments,
+    required this.serviceRequests,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final appointment = appointments.isNotEmpty ? appointments.first : null;
+    final service = serviceRequests.isNotEmpty ? serviceRequests.first : null;
+
     return _Panel(
       padding: EdgeInsets.zero,
       child: Column(
@@ -400,20 +534,46 @@ class _UpcomingCard extends StatelessWidget {
             ),
           ),
           const Divider(height: 1, color: _line),
-          const _UpcomingRow(
+          if (appointment != null)
+            _UpcomingRow(
+              icon: Icons.videocam_outlined,
+              iconColor: const Color(0xFF4F73C8),
+              iconBg: const Color(0xFFEAF0FF),
+              label: 'Appointment',
+              title: _appointmentTitle(appointment),
+              subtitle: _appointmentSubtitle(appointment),
+              action: _appointmentAction(appointment),
+            ),
+          if (appointment == null)
+          _UpcomingRow(
             icon: Icons.videocam_outlined,
-            iconColor: Color(0xFF4F73C8),
-            iconBg: Color(0xFFEAF0FF),
+            iconColor: const Color(0xFF4F73C8),
+            iconBg: const Color(0xFFEAF0FF),
             label: 'Appointment',
             title: 'Dr. Mehta · Cardiology',
             subtitle: 'Thu, 26 Jun · 11:00',
             action: 'Join',
           ),
           const Divider(height: 1, color: _line),
-          const _UpcomingRow(
+          if (service != null)
+            _UpcomingRow(
+              icon: Icons.home_outlined,
+              iconColor: const Color(0xFF269B70),
+              iconBg: const Color(0xFFE9F8F0),
+              label: 'Home visit',
+              title: service.serviceTitle.isNotEmpty
+                  ? service.serviceTitle
+                  : 'Home visit',
+              subtitle: service.displaySchedule.isNotEmpty
+                  ? service.displaySchedule
+                  : service.status,
+              action: 'Details',
+            ),
+          if (service == null)
+          _UpcomingRow(
             icon: Icons.home_outlined,
-            iconColor: Color(0xFF269B70),
-            iconBg: Color(0xFFE9F8F0),
+            iconColor: const Color(0xFF269B70),
+            iconBg: const Color(0xFFE9F8F0),
             label: 'Home visit',
             title: 'Phlebotomy · blood draw',
             subtitle: 'Sat, 28 Jun · 09:30',
@@ -510,41 +670,43 @@ class _UpcomingRow extends StatelessWidget {
 }
 
 class _VitalsRow extends StatelessWidget {
-  const _VitalsRow();
+  final List<Map<String, dynamic>> readings;
+
+  const _VitalsRow({required this.readings});
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: const [
+      children: [
         Expanded(
           child: _VitalCard(
             icon: Icons.monitor_heart_outlined,
-            iconColor: Color(0xFF20965F),
-            value: '6,240',
+            iconColor: const Color(0xFF20965F),
+            value: _metricValue(readings, 'steps', fallback: '6,240'),
             label: 'Steps',
           ),
         ),
-        SizedBox(width: 8),
+        const SizedBox(width: 8),
         Expanded(
           child: _VitalCard(
             icon: Icons.favorite_border,
-            iconColor: Color(0xFFD03C3C),
-            value: '72',
+            iconColor: const Color(0xFFD03C3C),
+            value: _metricValue(readings, 'heart_rate', fallback: '72'),
             label: 'bpm',
             sublabel: 'Heart rate',
           ),
         ),
-        SizedBox(width: 8),
+        const SizedBox(width: 8),
         Expanded(
           child: _VitalCard(
             icon: Icons.dark_mode_outlined,
-            iconColor: Color(0xFF3C58B8),
-            value: '7h 20m',
+            iconColor: const Color(0xFF3C58B8),
+            value: _metricValue(readings, 'sleep_asleep', fallback: '7h 20m'),
             label: 'Sleep',
           ),
         ),
-        SizedBox(width: 8),
-        Expanded(child: _CustomizeCard()),
+        const SizedBox(width: 8),
+        const Expanded(child: _CustomizeCard()),
       ],
     );
   }
@@ -635,23 +797,39 @@ class _CustomizeCard extends StatelessWidget {
 }
 
 class _PrioritiesCard extends StatelessWidget {
-  const _PrioritiesCard();
+  final List<Map<String, dynamic>> readings;
+  final List<Map<String, dynamic>> careActions;
+
+  const _PrioritiesCard({
+    required this.readings,
+    required this.careActions,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const _Panel(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 14),
+    final completed = careActions.where(_isCompletedAction).length;
+    final total = careActions.length;
+    final actionProgress = total == 0 ? .50 : completed / total;
+    final percent = total == 0 ? '62%' : '${(actionProgress * 100).round()}%';
+    final steps = _metricNumber(readings, 'steps');
+    final stepsProgress = steps == null ? .78 : (steps / 8000).clamp(0, 1).toDouble();
+    final stepsValue = steps == null
+        ? '6,200 / 8,000 steps'
+        : '${steps.toStringAsFixed(0)} / 8,000 steps';
+
+    return _Panel(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(
         children: [
           Row(
             children: [
-              _SoftIcon(
+              const _SoftIcon(
                 icon: Icons.track_changes,
                 iconColor: _brand,
                 iconBg: Color(0xFFF0EAFB),
               ),
-              SizedBox(width: 12),
-              Expanded(
+              const SizedBox(width: 12),
+              const Expanded(
                 child: Text(
                   "Today's priorities",
                   style: TextStyle(
@@ -661,9 +839,9 @@ class _PrioritiesCard extends StatelessWidget {
                   ),
                 ),
               ),
-              _ProgressRing(text: '62%'),
-              SizedBox(width: 8),
-              Text(
+              _ProgressRing(text: percent),
+              const SizedBox(width: 8),
+              const Text(
                 'Plan',
                 style: TextStyle(
                   color: _brand,
@@ -673,25 +851,25 @@ class _PrioritiesCard extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: 14),
+          const SizedBox(height: 14),
           _ProgressLine(
             label: 'Activity',
-            value: '6,200 / 8,000 steps',
-            progress: .78,
-            color: Color(0xFF20965F),
+            value: stepsValue,
+            progress: stepsProgress,
+            color: const Color(0xFF20965F),
           ),
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
           _ProgressLine(
             label: 'Blood sugar logs',
-            value: '1 of 2 logged today',
-            progress: .50,
-            color: Color(0xFF2E73E6),
+            value: _careActionProgressText(careActions, fallback: '1 of 2 logged today'),
+            progress: actionProgress,
+            color: const Color(0xFF2E73E6),
           ),
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
           _ProgressLine(
             label: 'Medication',
-            value: '1 of 2 taken',
-            progress: .50,
+            value: _careActionProgressText(careActions, fallback: '1 of 2 taken'),
+            progress: actionProgress,
             color: _brand,
           ),
         ],
@@ -701,10 +879,15 @@ class _PrioritiesCard extends StatelessWidget {
 }
 
 class _GoalsCard extends StatelessWidget {
-  const _GoalsCard();
+  final List<Map<String, dynamic>> carePlans;
+
+  const _GoalsCard({required this.carePlans});
 
   @override
   Widget build(BuildContext context) {
+    final primary = carePlans.isNotEmpty ? carePlans.first : null;
+    final secondary = carePlans.length > 1 ? carePlans[1] : null;
+
     return _Panel(
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
       child: Column(
@@ -742,13 +925,32 @@ class _GoalsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
+          if (primary != null)
+            _ProgressLine(
+              label: _carePlanTitle(primary, fallback: 'Lower HbA1c to 6.5%'),
+              value: _carePlanSummary(primary, fallback: '8.2% now'),
+              progress: _carePlanProgress(primary, fallback: .34),
+              color: const Color(0xFFC93636),
+            ),
+          if (primary != null && secondary != null)
+            const SizedBox(height: 11),
+          if (secondary != null)
+            _ProgressLine(
+              label: _carePlanTitle(secondary, fallback: 'Reach 75 kg'),
+              value: _carePlanSummary(secondary, fallback: '79 to 75 kg'),
+              progress: _carePlanProgress(secondary, fallback: .62),
+              color: const Color(0xFFA56610),
+            ),
+          if (primary == null)
           const _ProgressLine(
             label: 'Lower HbA1c to 6.5%',
             value: '8.2% now · target Dec',
             progress: .34,
             color: Color(0xFFC93636),
           ),
+          if (primary == null)
           const SizedBox(height: 11),
+          if (primary == null)
           const _ProgressLine(
             label: 'Reach 75 kg',
             value: '79 → 75 kg',
@@ -762,10 +964,18 @@ class _GoalsCard extends StatelessWidget {
 }
 
 class _MedicationCard extends StatelessWidget {
-  const _MedicationCard();
+  final List<Map<String, dynamic>> careActions;
+
+  const _MedicationCard({required this.careActions});
 
   @override
   Widget build(BuildContext context) {
+    final medications = careActions.where(_looksLikeMedicationAction).toList();
+    final shown = medications.isNotEmpty ? medications : careActions;
+    final due = shown.where((action) => !_isCompletedAction(action)).length;
+    final first = shown.isNotEmpty ? shown.first : null;
+    final second = shown.length > 1 ? shown[1] : null;
+
     return _Panel(
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
       child: Column(
@@ -794,8 +1004,8 @@ class _MedicationCard extends StatelessWidget {
                   color: const Color(0xFFFFF1D9),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  '2 due',
+                child: Text(
+                  due == 0 ? '0 due' : '$due due',
                   style: TextStyle(
                     color: Color(0xFFB26D10),
                     fontSize: 11,
@@ -815,6 +1025,33 @@ class _MedicationCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 17),
+          if (first != null)
+            _MedicationRow(
+              dotColor: _isCompletedAction(first)
+                  ? const Color(0xFFD4D0DB)
+                  : const Color(0xFFC17A12),
+              title: _careActionTitle(first, fallback: 'Metformin'),
+              subtitle: _careActionSubtitle(first, fallback: '500 mg'),
+              time: _careActionTime(first, fallback: '08:00'),
+              timeColor: _isCompletedAction(first)
+                  ? _muted
+                  : const Color(0xFFC17A12),
+            ),
+          if (first != null && second != null)
+            const Divider(height: 22, color: _line),
+          if (second != null)
+            _MedicationRow(
+              dotColor: _isCompletedAction(second)
+                  ? const Color(0xFFD4D0DB)
+                  : const Color(0xFFC17A12),
+              title: _careActionTitle(second, fallback: 'Atorvastatin'),
+              subtitle: _careActionSubtitle(second, fallback: '10 mg'),
+              time: _careActionTime(second, fallback: '21:00'),
+              timeColor: _isCompletedAction(second)
+                  ? _muted
+                  : const Color(0xFFC17A12),
+            ),
+          if (first == null)
           const _MedicationRow(
             dotColor: Color(0xFFC17A12),
             title: 'Metformin',
@@ -822,7 +1059,9 @@ class _MedicationCard extends StatelessWidget {
             time: '08:00',
             timeColor: Color(0xFFC17A12),
           ),
+          if (first == null)
           const Divider(height: 22, color: _line),
+          if (first == null)
           const _MedicationRow(
             dotColor: Color(0xFFD4D0DB),
             title: 'Atorvastatin',
@@ -1270,4 +1509,301 @@ String _initials(String name) {
   }
   return '${parts.first.substring(0, 1)}${parts.last.substring(0, 1)}'
       .toUpperCase();
+}
+
+String _string(Object? value) => value?.toString().trim() ?? '';
+
+String _firstNonEmpty(List<Object?> values) {
+  for (final value in values) {
+    final text = _string(value);
+    if (text.isNotEmpty) return text;
+  }
+  return '';
+}
+
+String _healthRecordsSubtitle(Map<String, dynamic> profile) {
+  final abha = _firstNonEmpty([
+    profile['abha_id'],
+    profile['abhaId'],
+    profile['health_id'],
+    profile['healthId'],
+  ]);
+  return abha.isEmpty ? 'ABHA linked' : 'ABHA $abha';
+}
+
+String _careManagerName(Map<String, dynamic> profile) {
+  final manager = _firstMap([
+    profile['care_manager'],
+    profile['careManager'],
+    profile['assigned_care_manager'],
+    profile['assignedCareManager'],
+    profile['care_team'],
+  ]);
+  return _firstNonEmpty([
+    manager['name'],
+    manager['full_name'],
+    '${_string(manager['f_name'])} ${_string(manager['l_name'])}'.trim(),
+    profile['care_manager_name'],
+    profile['careManagerName'],
+    'Care Manager',
+  ]);
+}
+
+Map<String, dynamic> _firstMap(List<Object?> values) {
+  for (final value in values) {
+    if (value is Map) return Map<String, dynamic>.from(value);
+    if (value is List) {
+      for (final item in value) {
+        if (item is Map) return Map<String, dynamic>.from(item);
+      }
+    }
+  }
+  return const {};
+}
+
+num? _metricNumber(List<Map<String, dynamic>> readings, String metric) {
+  final reading = _metricReading(readings, metric);
+  if (reading == null) return null;
+  final raw = _firstNonEmpty([
+    reading['value'],
+    reading['numeric_value'],
+    reading['reading'],
+  ]);
+  return num.tryParse(raw);
+}
+
+Map<String, dynamic>? _metricReading(
+  List<Map<String, dynamic>> readings,
+  String metric,
+) {
+  for (final reading in readings) {
+    final name = _string(reading['metric']).toLowerCase();
+    if (name == metric || name.contains(metric)) return reading;
+  }
+  return null;
+}
+
+String _metricValue(
+  List<Map<String, dynamic>> readings,
+  String metric, {
+  required String fallback,
+}) {
+  final reading = _metricReading(readings, metric);
+  if (reading == null) return fallback;
+  final value = _firstNonEmpty([
+    reading['display_value'],
+    reading['value_label'],
+    reading['value'],
+    reading['numeric_value'],
+  ]);
+  return value.isEmpty ? fallback : value;
+}
+
+String _latestReadingSubtitle(
+  List<Map<String, dynamic>> readings,
+  String metric, {
+  required String fallback,
+}) {
+  final reading = _metricReading(readings, metric);
+  if (reading == null) return fallback;
+  final value = _metricValue(readings, metric, fallback: '');
+  final date = _shortDate(_firstNonEmpty([
+    reading['recorded_at'],
+    reading['created_at'],
+    reading['updated_at'],
+  ]));
+  if (value.isEmpty) return fallback;
+  return date.isEmpty ? value : '$value · $date';
+}
+
+String _appointmentTitle(Map<String, dynamic>? appointment) {
+  if (appointment == null) return 'Dr. Mehta · Cardiology';
+  final doctor = appointment['doctor'] is Map
+      ? Map<String, dynamic>.from(appointment['doctor'] as Map)
+      : const <String, dynamic>{};
+  final user = doctor['user'] is Map
+      ? Map<String, dynamic>.from(doctor['user'] as Map)
+      : const <String, dynamic>{};
+  final name = _firstNonEmpty([
+    appointment['doctor_name'],
+    doctor['full_name'],
+    doctor['name'],
+    user['full_name'],
+    user['name'],
+    '${_string(doctor['f_name'])} ${_string(doctor['l_name'])}'.trim(),
+  ]);
+  final specialty = _firstNonEmpty([
+    appointment['specialty'],
+    doctor['specialty'],
+    doctor['specialization'],
+  ]);
+  final doctorName = name.startsWith('Dr.') ? name : 'Dr. $name';
+  if (name.isEmpty) return 'Doctor appointment';
+  return specialty.isEmpty ? doctorName : '$doctorName · $specialty';
+}
+
+String _appointmentSubtitle(Map<String, dynamic>? appointment) {
+  if (appointment == null) return 'Thu, 26 Jun · 11:00';
+  final schedule = _firstNonEmpty([
+    appointment['scheduled_at'],
+    appointment['appointment_at'],
+    appointment['preferred_datetime'],
+    appointment['preferred_date'],
+    appointment['created_at'],
+  ]);
+  return _shortDateTime(schedule, fallback: _string(appointment['status']));
+}
+
+String _appointmentAction(Map<String, dynamic>? appointment) {
+  final status = _string(appointment?['status']).toLowerCase();
+  if (status.contains('confirmed') || status.contains('scheduled')) return 'Join';
+  if (status.isNotEmpty) return _titleCase(status);
+  return 'Join';
+}
+
+String _carePlanSubtitle(
+  List<Map<String, dynamic>> plans,
+  List<Map<String, dynamic>> actions, {
+  required String fallback,
+}) {
+  if (plans.isEmpty && actions.isEmpty) return fallback;
+  final active = plans.where((plan) => _string(plan['status']) == 'active').length;
+  final due = actions.where((action) => !_isCompletedAction(action)).length;
+  final planText = active == 1 ? '1 active plan' : '$active active plans';
+  final dueText = due == 1 ? '1 task today' : '$due tasks today';
+  return '$planText, $dueText';
+}
+
+String _carePlanTitle(Map<String, dynamic>? plan, {required String fallback}) {
+  return _firstNonEmpty([plan?['title'], plan?['name'], fallback]);
+}
+
+String _carePlanSummary(Map<String, dynamic>? plan, {required String fallback}) {
+  return _firstNonEmpty([
+    plan?['summary'],
+    plan?['description'],
+    plan?['status'],
+    fallback,
+  ]);
+}
+
+double _carePlanProgress(
+  Map<String, dynamic>? plan, {
+  required double fallback,
+}) {
+  if (plan == null) return fallback;
+  final raw = _firstNonEmpty([
+    plan['progress'],
+    plan['completion'],
+    plan['completion_percentage'],
+  ]);
+  final value = num.tryParse(raw);
+  if (value == null) return fallback;
+  return (value > 1 ? value / 100 : value).clamp(0, 1).toDouble();
+}
+
+bool _isCompletedAction(Map<String, dynamic> action) {
+  final status = _string(action['status']).toLowerCase();
+  return status == 'completed' || status == 'done' || status == 'taken';
+}
+
+bool _looksLikeMedicationAction(Map<String, dynamic> action) {
+  final text = [
+    action['title'],
+    action['name'],
+    action['description'],
+    action['action_type'],
+    action['type'],
+  ].map(_string).join(' ').toLowerCase();
+  return text.contains('med') ||
+      text.contains('tablet') ||
+      text.contains('dose') ||
+      text.contains('pill');
+}
+
+String _careActionProgressText(
+  List<Map<String, dynamic>> actions, {
+  required String fallback,
+}) {
+  if (actions.isEmpty) return fallback;
+  final completed = actions.where(_isCompletedAction).length;
+  return '$completed of ${actions.length} completed today';
+}
+
+String _careActionTitle(
+  Map<String, dynamic> action, {
+  required String fallback,
+}) {
+  return _firstNonEmpty([action['title'], action['name'], fallback]);
+}
+
+String _careActionSubtitle(
+  Map<String, dynamic> action, {
+  required String fallback,
+}) {
+  return _firstNonEmpty([
+    action['description'],
+    action['summary'],
+    action['action_type'],
+    fallback,
+  ]);
+}
+
+String _careActionTime(
+  Map<String, dynamic> action, {
+  required String fallback,
+}) {
+  final raw = _firstNonEmpty([
+    action['time'],
+    action['scheduled_time'],
+    action['due_time'],
+    action['scheduled_at'],
+  ]);
+  return raw.isEmpty ? fallback : _shortTime(raw, fallback: raw);
+}
+
+String _shortDate(String raw) {
+  final dt = DateTime.tryParse(raw);
+  if (dt == null) return '';
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final local = dt.toLocal();
+  return '${local.day} ${months[local.month - 1]}';
+}
+
+String _shortDateTime(String raw, {required String fallback}) {
+  final dt = DateTime.tryParse(raw);
+  if (dt == null) return fallback.isEmpty ? raw : fallback;
+  final local = dt.toLocal();
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '${_shortDate(raw)} · $hour:$minute';
+}
+
+String _shortTime(String raw, {required String fallback}) {
+  final dt = DateTime.tryParse(raw);
+  if (dt == null) return raw.isEmpty ? fallback : raw;
+  final local = dt.toLocal();
+  return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+}
+
+String _titleCase(String value) {
+  return value
+      .replaceAll('_', ' ')
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+      .join(' ');
 }
