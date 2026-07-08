@@ -95,6 +95,9 @@ class ServiceDetailScreen extends StatelessWidget {
             : media;
         final providers =
             snapshot.data?.providers ?? const <HealthProviderItem>[];
+        final isLoadingService =
+            snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData;
 
         return Scaffold(
           backgroundColor: _bg,
@@ -162,9 +165,16 @@ class ServiceDetailScreen extends StatelessWidget {
                   tint: tint,
                   priceLabel: displayPrice,
                   deliveryModes: displayDeliveryModes,
+                  scheduleType: apiService?.scheduleType ?? 'single_day',
+                  durationDays: apiService?.durationDays,
+                  durationMinutes: apiService?.durationMinutes,
+                  sessionCount: apiService?.sessionCount,
+                  sessionFrequency: apiService?.sessionFrequency ?? '',
+                  totalDurationWeeks: apiService?.totalDurationWeeks,
+                  loading: isLoadingService,
                 ),
               ),
-              if (snapshot.connectionState == ConnectionState.waiting)
+              if (isLoadingService)
                 const Positioned(
                   left: 0,
                   right: 0,
@@ -922,6 +932,13 @@ class _BottomBar extends StatelessWidget {
   final Color tint;
   final String priceLabel;
   final List<String> deliveryModes;
+  final String scheduleType;
+  final int? durationDays;
+  final int? durationMinutes;
+  final int? sessionCount;
+  final String sessionFrequency;
+  final int? totalDurationWeeks;
+  final bool loading;
 
   const _BottomBar({
     required this.serviceId,
@@ -934,6 +951,13 @@ class _BottomBar extends StatelessWidget {
     required this.tint,
     required this.priceLabel,
     required this.deliveryModes,
+    required this.scheduleType,
+    required this.durationDays,
+    required this.durationMinutes,
+    required this.sessionCount,
+    required this.sessionFrequency,
+    required this.totalDurationWeeks,
+    required this.loading,
   });
 
   @override
@@ -983,23 +1007,31 @@ class _BottomBar extends StatelessWidget {
             width: 160,
             height: 58,
             child: ElevatedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ServiceRequestScreen(
-                      serviceId: serviceId,
-                      title: title,
-                      subtitle: subtitle,
-                      category: category,
-                      icon: icon,
-                      color: color,
-                      tint: tint,
-                      deliveryModes: deliveryModes,
-                    ),
-                  ),
-                );
-              },
+              onPressed: loading
+                  ? null
+                  : () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ServiceRequestScreen(
+                            serviceId: serviceId,
+                            title: title,
+                            subtitle: subtitle,
+                            category: category,
+                            icon: icon,
+                            color: color,
+                            tint: tint,
+                            deliveryModes: deliveryModes,
+                            scheduleType: scheduleType,
+                            durationDays: durationDays,
+                            durationMinutes: durationMinutes,
+                            sessionCount: sessionCount,
+                            sessionFrequency: sessionFrequency,
+                            totalDurationWeeks: totalDurationWeeks,
+                          ),
+                        ),
+                      );
+                    },
               style: ElevatedButton.styleFrom(
                 backgroundColor: _brand,
                 foregroundColor: Colors.white,
@@ -1008,7 +1040,16 @@ class _BottomBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Row(
+              child: loading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Flexible(
@@ -1220,6 +1261,51 @@ String _deliverySubtitle(String mode) {
   }
 }
 
+DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+bool _sameDate(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+bool _isDateInRange(DateTime date, DateTime start, DateTime end) {
+  final value = _dateOnly(date);
+  final rangeStart = _dateOnly(start);
+  final rangeEnd = _dateOnly(end);
+  return !value.isBefore(rangeStart) && !value.isAfter(rangeEnd);
+}
+
+String _isoDate(DateTime date) {
+  final normalized = _dateOnly(date);
+  return '${normalized.year.toString().padLeft(4, '0')}-'
+      '${normalized.month.toString().padLeft(2, '0')}-'
+      '${normalized.day.toString().padLeft(2, '0')}';
+}
+
+String _friendlyDate(DateTime date) =>
+    '${_weekdayShort(date)} ${date.day} ${_monthName(date.month)}';
+
+String _weekdayShort(DateTime date) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return days[date.weekday - 1];
+}
+
+String _monthName(int month) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return months[month - 1];
+}
+
 String _initials(String name) {
   final parts = name
       .trim()
@@ -1323,6 +1409,12 @@ class ServiceRequestScreen extends StatefulWidget {
   final Color color;
   final Color tint;
   final List<String> deliveryModes;
+  final String scheduleType;
+  final int? durationDays;
+  final int? durationMinutes;
+  final int? sessionCount;
+  final String sessionFrequency;
+  final int? totalDurationWeeks;
 
   const ServiceRequestScreen({
     super.key,
@@ -1334,6 +1426,12 @@ class ServiceRequestScreen extends StatefulWidget {
     required this.color,
     required this.tint,
     required this.deliveryModes,
+    required this.scheduleType,
+    required this.durationDays,
+    required this.durationMinutes,
+    required this.sessionCount,
+    required this.sessionFrequency,
+    required this.totalDurationWeeks,
   });
 
   @override
@@ -1344,8 +1442,9 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
   int _step = 0;
   int _memberIndex = 0;
   int _deliveryIndex = 0;
-  int _dateIndex = 2;
   int _timeIndex = 0;
+  late DateTime _focusedMonth;
+  late DateTime _selectedDate;
   bool _submitting = false;
   bool _loadingMembers = true;
   String _memberError = '';
@@ -1353,28 +1452,125 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
   final _notesController = TextEditingController();
 
   static const _times = ['Morning', 'Afternoon', 'Evening'];
+  static const _supportedDeliveryModes = {
+    'home_visit',
+    'at_lab',
+    'at_venue',
+    'online',
+    'in_clinic',
+  };
 
-  List<(String, String, String)> get _dates {
-    final now = DateTime.now();
-    return List.generate(5, (index) {
-      final date = now.add(Duration(days: index + 1));
-      const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      final iso =
-          '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      return (weekdays[date.weekday - 1], date.day.toString(), iso);
-    });
+  String get _normalizedScheduleType {
+    final value = widget.scheduleType.trim().toLowerCase();
+    return value.isEmpty ? 'single_day' : value;
+  }
+
+  bool get _isMultiDaySchedule => _normalizedScheduleType == 'multi_day';
+
+  bool get _isRecurringSchedule => _normalizedScheduleType == 'recurring';
+
+  int get _effectiveDurationDays {
+    final days = widget.durationDays ?? 0;
+    if (_isMultiDaySchedule && days > 1) return days;
+    return 1;
+  }
+
+  DateTime get _firstSelectableDate {
+    final today = _dateOnly(DateTime.now());
+    return today.add(const Duration(days: 1));
+  }
+
+  DateTime get _selectedRangeEnd =>
+      _selectedDate.add(Duration(days: _effectiveDurationDays - 1));
+
+  bool get _canGoToPreviousMonth {
+    final firstMonth = DateTime(
+      _firstSelectableDate.year,
+      _firstSelectableDate.month,
+    );
+    return _focusedMonth.isAfter(firstMonth);
   }
 
   List<String> get _availableDeliveryModes {
+    final seen = <String>{};
     final modes = widget.deliveryModes
-        .where((mode) => mode.isNotEmpty)
+        .map((mode) => mode.trim().toLowerCase())
+        .where(
+          (mode) =>
+              mode.isNotEmpty &&
+              _supportedDeliveryModes.contains(mode) &&
+              seen.add(mode),
+        )
         .toList();
-    return modes.isEmpty ? const ['home_visit', 'at_lab'] : modes;
+    return modes.isEmpty ? const ['home_visit'] : modes;
+  }
+
+  bool get _showsDeliveryStep => _availableDeliveryModes.length > 1;
+
+  int get _totalSteps => _showsDeliveryStep ? 4 : 3;
+
+  int get _lastStep => _totalSteps - 1;
+
+  bool get _isReviewStep => _step == _lastStep;
+
+  bool get _isDeliveryStep => _showsDeliveryStep && _step == 1;
+
+  bool get _isScheduleStep => _showsDeliveryStep ? _step == 2 : _step == 1;
+
+  String get _scheduleTitle {
+    if (_isRecurringSchedule) return 'Choose the first session';
+    if (_isMultiDaySchedule) return 'Choose the start date';
+    return 'Choose a preferred date';
+  }
+
+  String get _scheduleSubtitle {
+    if (_isRecurringSchedule) {
+      return 'Your Care Manager confirms the full recurring plan after this request.';
+    }
+    if (_isMultiDaySchedule) {
+      return 'Pick the first day. The calendar highlights the full service window.';
+    }
+    return 'Pick a preferred day and time. Your Care Manager confirms the exact slot.';
+  }
+
+  String get _scheduleSummary {
+    if (_isMultiDaySchedule && _effectiveDurationDays > 1) {
+      return '${_friendlyDate(_selectedDate)} - ${_friendlyDate(_selectedRangeEnd)}';
+    }
+    return _friendlyDate(_selectedDate);
+  }
+
+  String get _scheduleDetail {
+    if (_isRecurringSchedule) {
+      final sessions = widget.sessionCount != null && widget.sessionCount! > 0
+          ? '${widget.sessionCount} sessions'
+          : 'Recurring sessions';
+      final frequency = widget.sessionFrequency.trim().replaceAll('_', ' ');
+      final weeks =
+          widget.totalDurationWeeks != null && widget.totalDurationWeeks! > 0
+          ? 'over ${widget.totalDurationWeeks} weeks'
+          : '';
+      final parts = [
+        sessions,
+        if (frequency.isNotEmpty) frequency,
+        if (weeks.isNotEmpty) weeks,
+      ];
+      return parts.join(' - ');
+    }
+    if (_isMultiDaySchedule && _effectiveDurationDays > 1) {
+      return '$_effectiveDurationDays consecutive days';
+    }
+    if (widget.durationMinutes != null && widget.durationMinutes! > 0) {
+      return '${widget.durationMinutes} minute appointment';
+    }
+    return 'Preferred slot';
   }
 
   @override
   void initState() {
     super.initState();
+    _selectedDate = _firstSelectableDate;
+    _focusedMonth = DateTime(_selectedDate.year, _selectedDate.month);
     _loadMembers();
   }
 
@@ -1413,20 +1609,19 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
       );
       return;
     }
-    if (_step < 3) {
+    if (_step < _lastStep) {
       setState(() => _step++);
       return;
     }
     setState(() => _submitting = true);
     try {
-      final date = _dates[_dateIndex];
       final selectedMember = _members[_memberIndex];
       final deliveryMode = _availableDeliveryModes[_deliveryIndex];
       final createdRequest = await HealthServicesApi.instance.createMyRequest(
         serviceId: widget.serviceId,
         patientId: selectedMember.id,
         requestedForUserId: selectedMember.id,
-        preferredStartDate: date.$3,
+        preferredStartDate: _isoDate(_selectedDate),
         preferredTime: _times[_timeIndex].toLowerCase(),
         preferredDeliveryMode: deliveryMode,
         patientNotes: _notesController.text.trim(),
@@ -1441,7 +1636,7 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
               serviceTitle: widget.title,
               patientName: selectedMember.name,
               deliveryLabel: _deliveryLabel(deliveryMode),
-              preferredLabel: '${date.$1} ${date.$2} - ${_times[_timeIndex]}',
+              preferredLabel: '${_scheduleSummary} - ${_times[_timeIndex]}',
             ),
           ),
         );
@@ -1470,6 +1665,7 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
           children: [
             _RequestHeader(
               step: _step,
+              totalSteps: _totalSteps,
               onBack: () {
                 if (_step == 0) {
                   Navigator.maybePop(context);
@@ -1492,15 +1688,15 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
                   ),
                   const SizedBox(height: 20),
                   if (_step == 0) _buildMemberStep(),
-                  if (_step == 1) _buildDeliveryStep(),
-                  if (_step == 2) _buildScheduleStep(),
-                  if (_step == 3) _buildReviewStep(),
+                  if (_isDeliveryStep) _buildDeliveryStep(),
+                  if (_isScheduleStep) _buildScheduleStep(),
+                  if (_isReviewStep) _buildReviewStep(),
                 ],
               ),
             ),
             _RequestBottomButton(
-              label: _step == 3 ? 'Submit request' : 'Continue',
-              icon: _step == 3 ? Icons.send_outlined : Icons.arrow_forward,
+              label: _isReviewStep ? 'Submit request' : 'Continue',
+              icon: _isReviewStep ? Icons.send_outlined : Icons.arrow_forward,
               onPressed: _submitting ? null : _continue,
               loading: _submitting,
             ),
@@ -1575,29 +1771,42 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _RequestTitle(
-          title: 'When works best?',
-          subtitle:
-              'Pick a preferred day and time. Your Care Manager confirms the exact slot.',
+        _RequestTitle(
+          title: _scheduleTitle,
+          subtitle: _scheduleSubtitle,
         ),
         const SizedBox(height: 16),
-        Row(
-          children: List.generate(_dates.length, (index) {
-            final date = _dates[index];
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: index == _dates.length - 1 ? 0 : 8,
-                ),
-                child: _DateOption(
-                  selected: _dateIndex == index,
-                  day: date.$1,
-                  date: date.$2,
-                  onTap: () => setState(() => _dateIndex = index),
-                ),
-              ),
+        _CalendarPicker(
+          focusedMonth: _focusedMonth,
+          selectedDate: _selectedDate,
+          rangeEnd: _selectedRangeEnd,
+          firstSelectableDate: _firstSelectableDate,
+          showRange: _isMultiDaySchedule && _effectiveDurationDays > 1,
+          onPreviousMonth: _canGoToPreviousMonth
+              ? () => setState(() {
+                    _focusedMonth = DateTime(
+                      _focusedMonth.year,
+                      _focusedMonth.month - 1,
+                    );
+                  })
+              : null,
+          onNextMonth: () => setState(() {
+            _focusedMonth = DateTime(
+              _focusedMonth.year,
+              _focusedMonth.month + 1,
             );
           }),
+          onDateSelected: (date) => setState(() => _selectedDate = date),
+        ),
+        const SizedBox(height: 14),
+        _ScheduleSelectionCard(
+          icon: _isRecurringSchedule
+              ? Icons.repeat_outlined
+              : _isMultiDaySchedule
+              ? Icons.date_range_outlined
+              : Icons.event_available_outlined,
+          title: _scheduleSummary,
+          subtitle: _scheduleDetail,
         ),
         const SizedBox(height: 18),
         const Text(
@@ -1634,8 +1843,7 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
   Widget _buildReviewStep() {
     final member = _members[_memberIndex];
     final delivery = _deliveryLabel(_availableDeliveryModes[_deliveryIndex]);
-    final date = _dates[_dateIndex];
-    final preferred = '${date.$1} ${date.$2} - ${_times[_timeIndex]}';
+    final preferred = '$_scheduleSummary - ${_times[_timeIndex]}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1773,7 +1981,7 @@ class ServiceRequestConfirmationScreen extends StatelessWidget {
                         const _SuccessMark(),
                         SizedBox(height: compact ? 30 : 44),
                         const Text(
-                          'Request received',
+                          'Request sent',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white,
@@ -2103,11 +2311,13 @@ class _RequestErrorBox extends StatelessWidget {
 
 class _RequestHeader extends StatelessWidget {
   final int step;
+  final int totalSteps;
   final VoidCallback onBack;
   final VoidCallback onClose;
 
   const _RequestHeader({
     required this.step,
+    required this.totalSteps,
     required this.onBack,
     required this.onClose,
   });
@@ -2126,7 +2336,7 @@ class _RequestHeader extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  'Step ${step + 1} of 4',
+                  'Step ${step + 1} of $totalSteps',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: _muted,
@@ -2142,11 +2352,13 @@ class _RequestHeader extends StatelessWidget {
             ],
           ),
           Row(
-            children: List.generate(4, (index) {
+            children: List.generate(totalSteps, (index) {
               return Expanded(
                 child: Container(
                   height: 4,
-                  margin: EdgeInsets.only(right: index == 3 ? 0 : 3),
+                  margin: EdgeInsets.only(
+                    right: index == totalSteps - 1 ? 0 : 3,
+                  ),
                   decoration: BoxDecoration(
                     color: index <= step ? _brand : _line,
                     borderRadius: BorderRadius.circular(4),
@@ -2464,52 +2676,282 @@ class _RadioDot extends StatelessWidget {
   }
 }
 
-class _DateOption extends StatelessWidget {
-  final bool selected;
-  final String day;
-  final String date;
-  final VoidCallback onTap;
+class _CalendarPicker extends StatelessWidget {
+  final DateTime focusedMonth;
+  final DateTime selectedDate;
+  final DateTime rangeEnd;
+  final DateTime firstSelectableDate;
+  final bool showRange;
+  final VoidCallback? onPreviousMonth;
+  final VoidCallback onNextMonth;
+  final ValueChanged<DateTime> onDateSelected;
 
-  const _DateOption({
-    required this.selected,
-    required this.day,
+  const _CalendarPicker({
+    required this.focusedMonth,
+    required this.selectedDate,
+    required this.rangeEnd,
+    required this.firstSelectableDate,
+    required this.showRange,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+    required this.onDateSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final firstDay = DateTime(focusedMonth.year, focusedMonth.month);
+    final dayCount = DateTime(focusedMonth.year, focusedMonth.month + 1, 0).day;
+    final leadingBlanks = firstDay.weekday - 1;
+    final totalCells = ((leadingBlanks + dayCount + 6) ~/ 7) * 7;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _line),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _CalendarArrowButton(
+                icon: Icons.chevron_left,
+                onTap: onPreviousMonth,
+              ),
+              Expanded(
+                child: Text(
+                  '${_monthName(focusedMonth.month)} ${focusedMonth.year}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              _CalendarArrowButton(
+                icon: Icons.chevron_right,
+                onTap: onNextMonth,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: List.generate(7, (index) {
+              const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+              return Expanded(
+                child: Center(
+                  child: Text(
+                    days[index],
+                    style: const TextStyle(
+                      color: _muted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 8),
+          GridView.builder(
+            itemCount: totalCells,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              childAspectRatio: 1,
+            ),
+            itemBuilder: (context, index) {
+              final dayNumber = index - leadingBlanks + 1;
+              if (dayNumber < 1 || dayNumber > dayCount) {
+                return const SizedBox.shrink();
+              }
+              final date = DateTime(
+                focusedMonth.year,
+                focusedMonth.month,
+                dayNumber,
+              );
+              final disabled = date.isBefore(firstSelectableDate);
+              final selected = _sameDate(date, selectedDate);
+              final inRange =
+                  showRange &&
+                  !selected &&
+                  _isDateInRange(date, selectedDate, rangeEnd);
+              return _CalendarDayCell(
+                date: date,
+                selected: selected,
+                inRange: inRange,
+                disabled: disabled,
+                onTap: disabled ? null : () => onDateSelected(date),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarArrowButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  const _CalendarArrowButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: onTap == null
+              ? const Color(0xFFF7F5FB)
+              : const Color(0xFFF2ECFF),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          icon,
+          size: 20,
+          color: onTap == null ? const Color(0xFFC6C1D0) : _brand,
+        ),
+      ),
+    );
+  }
+}
+
+class _CalendarDayCell extends StatelessWidget {
+  final DateTime date;
+  final bool selected;
+  final bool inRange;
+  final bool disabled;
+  final VoidCallback? onTap;
+
+  const _CalendarDayCell({
     required this.date,
+    required this.selected,
+    required this.inRange,
+    required this.disabled,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final isToday = _sameDate(date, _dateOnly(DateTime.now()));
+    return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        height: 62,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? _brand : Colors.white,
+          color: selected
+              ? _brand
+              : inRange
+                  ? const Color(0xFFF0E8FF)
+                  : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: selected ? _brand : _line),
+          border: Border.all(
+            color: selected
+                ? _brand
+                : isToday && !disabled
+                    ? const Color(0xFFD9C5FF)
+                    : Colors.transparent,
+          ),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              day,
-              style: TextStyle(
-                color: selected ? Colors.white70 : _muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              date,
-              style: TextStyle(
-                color: selected ? Colors.white : _ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ],
+        child: Text(
+          date.day.toString(),
+          style: TextStyle(
+            color: selected
+                ? Colors.white
+                : disabled
+                    ? const Color(0xFFC6C1D0)
+                    : inRange
+                        ? _brand
+                        : _ink,
+            fontSize: 13,
+            fontWeight: selected || inRange ? FontWeight.w900 : FontWeight.w700,
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _ScheduleSelectionCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _ScheduleSelectionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5EDFF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE0D1FF)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: _brand, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

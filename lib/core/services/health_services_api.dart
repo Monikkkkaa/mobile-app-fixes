@@ -167,6 +167,9 @@ class HealthServiceItem {
   final int? durationMinutes;
   final int? durationDays;
   final int? turnaroundDays;
+  final int? sessionCount;
+  final int? totalDurationWeeks;
+  final String sessionFrequency;
   final List<String> highlights;
   final List<String> tags;
   final List<String> deliveryModes;
@@ -193,6 +196,9 @@ class HealthServiceItem {
     required this.durationMinutes,
     required this.durationDays,
     required this.turnaroundDays,
+    required this.sessionCount,
+    required this.totalDurationWeeks,
+    required this.sessionFrequency,
     required this.highlights,
     required this.tags,
     required this.deliveryModes,
@@ -243,6 +249,9 @@ class HealthServiceItem {
       durationMinutes: _int(json['duration_minutes']),
       durationDays: _int(json['duration_days']),
       turnaroundDays: _int(json['turnaround_days']),
+      sessionCount: _int(json['session_count']),
+      totalDurationWeeks: _int(json['total_duration_weeks']),
+      sessionFrequency: _string(json['session_frequency']),
       highlights: _stringList(
         json['highlights_json'],
         fallback: json['highlights'],
