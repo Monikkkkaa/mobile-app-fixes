@@ -71,18 +71,39 @@ class ApiClient {
     return fallback;
   }
 
+  Future<Map<String, dynamic>> uploadFile({
+    required String filePath,
+    required String type,
+    String? token,
+    Map<String, String> metadata = const {},
+  }) async {
+    final request = http.MultipartRequest('POST', _uri('/upload'));
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    request.fields['type'] = type;
+    request.fields.addAll(metadata);
+    request.files.add(await http.MultipartFile.fromPath('file', filePath));
+
+    final res = await _client.send(request);
+    final body = await res.stream.bytesToString();
+    return _parseBody(res.statusCode, body);
+  }
+
   Map<String, dynamic> _parse(http.Response res) {
+    return _parseBody(res.statusCode, res.body);
+  }
+
+  Map<String, dynamic> _parseBody(int statusCode, String body) {
     try {
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      if (res.statusCode >= 200 && res.statusCode < 300) return data;
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      if (statusCode >= 200 && statusCode < 300) return data;
       throw ApiException(
-        res.statusCode,
-        _errorMessage(data, res.body),
+        statusCode,
+        _errorMessage(data, body),
       );
     } on ApiException {
       rethrow;
     } catch (_) {
-      throw ApiException(res.statusCode, 'HTTP ${res.statusCode}: ${res.body}');
+      throw ApiException(statusCode, 'HTTP $statusCode: $body');
     }
   }
 }

@@ -752,7 +752,7 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 92,
+      height: 96,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1448,8 +1448,8 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
   bool _submitting = false;
   bool _loadingMembers = true;
   String _memberError = '';
+  String _patientNotes = '';
   List<ServicePatientOption> _members = const [];
-  final _notesController = TextEditingController();
 
   static const _times = ['Morning', 'Afternoon', 'Evening'];
   static const _supportedDeliveryModes = {
@@ -1574,12 +1574,6 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
     _loadMembers();
   }
 
-  @override
-  void dispose() {
-    _notesController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadMembers() async {
     setState(() {
       _loadingMembers = true;
@@ -1624,7 +1618,7 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
         preferredStartDate: _isoDate(_selectedDate),
         preferredTime: _times[_timeIndex].toLowerCase(),
         preferredDeliveryMode: deliveryMode,
-        patientNotes: _notesController.text.trim(),
+        patientNotes: _patientNotes.trim(),
       );
       if (!mounted) return;
       if (createdRequest.id.isNotEmpty) {
@@ -1898,8 +1892,8 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
         ),
         const SizedBox(height: 8),
         TextField(
-          controller: _notesController,
           maxLines: 4,
+          onChanged: (value) => _patientNotes = value,
           decoration: InputDecoration(
             hintText: 'Anything we should know?',
             hintStyle: const TextStyle(color: Color(0xFFA7A2B0), fontSize: 14),

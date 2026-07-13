@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
@@ -32,6 +33,7 @@ class _MenuScreenState extends State<MenuScreen> {
   List<Map<String, dynamic>> _careActions = const [];
   List<ServiceRequestItem> _serviceRequests = const [];
   List<Map<String, dynamic>> _appointmentRequests = const [];
+  bool _uploadingTestReport = false;
 
   @override
   void initState() {
@@ -123,6 +125,77 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
+  Future<void> _uploadTestReport() async {
+    if (_uploadingTestReport) return;
+
+    final file = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+      allowMultiple: false,
+    );
+    if (!mounted || file == null || file.files.isEmpty) return;
+
+    final selected = file.files.single;
+    final path = selected.path;
+    if (path == null || path.isEmpty) {
+      _showSnack('This file cannot be uploaded from this device.');
+      return;
+    }
+
+    final reportName = await _askReportName(selected.name);
+    if (!mounted || reportName == null) return;
+
+    setState(() => _uploadingTestReport = true);
+    _showSnack('Uploading test report...');
+    try {
+      final token = await AuthService.instance.ensureAccessToken();
+      await ApiClient.instance.uploadFile(
+        filePath: path,
+        type: 'test_report',
+        token: token,
+        metadata: {
+          if (reportName.trim().isNotEmpty) 'name': reportName.trim(),
+        },
+      );
+      if (!mounted) return;
+      _showSnack('Test report uploaded successfully');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _showSnack(e.message);
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack(e.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _uploadingTestReport = false);
+      }
+    }
+  }
+
+  Future<String?> _askReportName(String fileName) {
+    return showDialog<String>(
+      context: context,
+      builder: (context) => _ReportNameDialog(
+        initialName: _defaultReportName(fileName),
+      ),
+    );
+  }
+
+  String _defaultReportName(String fileName) {
+    final dot = fileName.lastIndexOf('.');
+    final name = dot > 0 ? fileName.substring(0, dot) : fileName;
+    return name.trim().isEmpty ? 'Test Report' : name.trim();
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   void _onNavTap(BuildContext context, int index) {
     if (index == appNavHome) {
       _open(context, const DashboardScreen(), replace: true);
@@ -204,6 +277,16 @@ class _MenuScreenState extends State<MenuScreen> {
                           'Health records',
                           Icons.description_outlined,
                         ),
+                      ),
+                      _MenuTileData(
+                        icon: Icons.upload_file_outlined,
+                        iconColor: const Color(0xFF229A6F),
+                        iconBg: const Color(0xFFE8F7F1),
+                        title: 'Upload test report',
+                        subtitle: _uploadingTestReport
+                            ? 'Uploading selected file...'
+                            : 'PDF, image, or document',
+                        onTap: _uploadTestReport,
                       ),
                       _MenuTileData(
                         icon: Icons.local_hospital_outlined,
@@ -318,6 +401,58 @@ class _MenuScreenState extends State<MenuScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ReportNameDialog extends StatefulWidget {
+  final String initialName;
+
+  const _ReportNameDialog({required this.initialName});
+
+  @override
+  State<_ReportNameDialog> createState() => _ReportNameDialogState();
+}
+
+class _ReportNameDialogState extends State<_ReportNameDialog> {
+  late String _reportName;
+
+  @override
+  void initState() {
+    super.initState();
+    _reportName = widget.initialName;
+  }
+
+  void _submit() {
+    FocusScope.of(context).unfocus();
+    Navigator.pop(context, _reportName);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Upload test report'),
+      content: TextFormField(
+        initialValue: widget.initialName,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        onChanged: (value) => _reportName = value,
+        decoration: const InputDecoration(
+          labelText: 'Report name',
+          hintText: 'CBC Report',
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Upload'),
+        ),
+      ],
     );
   }
 }
@@ -1152,7 +1287,7 @@ class _MenuGrid extends StatelessWidget {
         crossAxisCount: 2,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 1.55,
+        childAspectRatio: 1.45,
       ),
       itemCount: items.length,
       itemBuilder: (context, index) => _MenuTile(data: items[index]),
