@@ -441,7 +441,7 @@ class _ReportNameDialogState extends State<_ReportNameDialog> {
           labelText: 'Report name',
           hintText: 'CBC Report',
         ),
-        onSubmitted: (_) => _submit(),
+        onFieldSubmitted: (_) => _submit(),
       ),
       actions: [
         TextButton(
