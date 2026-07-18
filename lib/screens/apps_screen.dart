@@ -246,7 +246,7 @@ class _AppsScreenState extends State<AppsScreen> {
                           ),
                           const SizedBox(height: 14),
                           SizedBox(
-                            height: 122,
+                            height: 220,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               padding: const EdgeInsets.only(right: 20),
@@ -531,8 +531,48 @@ class _RequestPreviewCard extends StatelessWidget {
 
   const _RequestPreviewCard({required this.request, required this.onTap});
 
+  IconData _serviceIcon() {
+    switch (request.serviceType.toLowerCase()) {
+      case 'labs':
+      case 'diagnostics':
+        return Icons.science_outlined;
+      case 'doctor':
+      case 'consultation':
+        return Icons.medical_services_outlined;
+      case 'home_care':
+      case 'homecare':
+        return Icons.home_outlined;
+      case 'pharmacy':
+        return Icons.local_pharmacy_outlined;
+      case 'physiotherapy':
+        return Icons.self_improvement_outlined;
+      case 'mental_health':
+        return Icons.psychology_outlined;
+      default:
+        return Icons.health_and_safety_outlined;
+    }
+  }
+
+  String _formatDate(String raw) {
+    if (raw.isEmpty) return '';
+    try {
+      final dt = DateTime.parse(raw).toLocal();
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+    } catch (_) {
+      return raw;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final formattedDate = _formatDate(request.preferredStartDate);
+    final title = request.serviceTitle.isEmpty ? 'Service Request' : request.serviceTitle;
+    final notes = request.patientNotes;
+    final mode = request.preferredDeliveryMode.isNotEmpty
+        ? request.preferredDeliveryMode
+        : request.deliveryMode;
+
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -545,61 +585,120 @@ class _RequestPreviewCard extends StatelessWidget {
           border: Border.all(color: _line),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2E244D).withValues(alpha: 0.05),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
+              color: const Color(0xFF2E244D).withValues(alpha: 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
+            // Icon avatar + status badge
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    request.serviceTitle.isEmpty
-                        ? 'Service request'
-                        : request.serviceTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    ),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0EAFF),
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  child: Icon(_serviceIcon(), color: _brand, size: 20),
                 ),
+                const Spacer(),
                 _MiniStatus(text: request.status),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            // Title
             Text(
-              [
-                if (request.preferredStartDate.isNotEmpty)
-                  request.preferredStartDate,
-                if (request.preferredTime.isNotEmpty) request.preferredTime,
-              ].join(' · '),
-              maxLines: 1,
+              title,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                color: _muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+                color: _ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                height: 1.3,
               ),
             ),
-            const Spacer(),
-            Text(
-              request.patientNotes.isEmpty
-                  ? 'Tap to view details'
-                  : request.patientNotes,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFF6F6B7B),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+            const SizedBox(height: 8),
+            // Date + time
+            if (formattedDate.isNotEmpty || request.preferredTime.isNotEmpty)
+              Row(
+                children: [
+                  const Icon(Icons.calendar_today_outlined, size: 13, color: _muted),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      [
+                        if (formattedDate.isNotEmpty) formattedDate,
+                        if (request.preferredTime.isNotEmpty)
+                          '${request.preferredTime[0].toUpperCase()}${request.preferredTime.substring(1)}',
+                      ].join('  ·  '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
               ),
+            // Delivery mode
+            if (mode.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(
+                    mode.toLowerCase().contains('home')
+                        ? Icons.home_outlined
+                        : mode.toLowerCase().contains('online')
+                            ? Icons.videocam_outlined
+                            : Icons.local_hospital_outlined,
+                    size: 13,
+                    color: _muted,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    mode.replaceAll('_', ' '),
+                    style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ],
+            // Notes
+            if (notes.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(height: 1, color: _line),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Icon(Icons.notes_outlined, size: 13, color: _muted),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      notes,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFF6F6B7B), fontSize: 12, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            // View details footer
+            const Row(
+              children: [
+                Text(
+                  'View details',
+                  style: TextStyle(color: _brand, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                SizedBox(width: 2),
+                Icon(Icons.arrow_forward_rounded, size: 13, color: _brand),
+              ],
             ),
           ],
         ),
@@ -613,21 +712,39 @@ class _MiniStatus extends StatelessWidget {
 
   const _MiniStatus({required this.text});
 
+  (Color bg, Color fg, IconData icon) get _style {
+    switch (text.toLowerCase()) {
+      case 'completed':
+      case 'done':
+        return (const Color(0xFFE6FAF0), const Color(0xFF0A7E53), Icons.check_circle_outline_rounded);
+      case 'cancelled':
+      case 'canceled':
+        return (const Color(0xFFFFEDED), const Color(0xFFD93025), Icons.cancel_outlined);
+      case 'in_progress':
+      case 'inprogress':
+      case 'scheduled':
+        return (const Color(0xFFFFF4E0), const Color(0xFFB05A00), Icons.schedule_rounded);
+      default:
+        return (const Color(0xFFF0EAFF), _brand, Icons.hourglass_top_rounded);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final (bg, fg, icon) = _style;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0EAFF),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        text.replaceAll('_', ' '),
-        style: const TextStyle(
-          color: _brand,
-          fontSize: 11,
-          fontWeight: FontWeight.w900,
-        ),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            text.replaceAll('_', ' '),
+            style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w800),
+          ),
+        ],
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/services/auth_service.dart';
 import 'dashboard_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
@@ -6,10 +7,71 @@ const _arcColor = Color(0xFF5A2FCC);
 
 class WelcomeScreen extends StatelessWidget {
   final String userName;
-  const WelcomeScreen({super.key, this.userName = 'Sunita'});
+  const WelcomeScreen({super.key, this.userName = ''});
+
+  /// Returns initials for a given name string (e.g. "Priya Nair" → "PN").
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    return name.isNotEmpty ? name[0].toUpperCase() : 'CM';
+  }
+
+  /// Resolves the care manager name from AuthService, falling back to the
+  /// profile's care_manager nested object, then a generic label.
+  String _careManagerName() {
+    final auth = AuthService.instance;
+
+    // 1. Best source: name passed in via the invitation deep link
+    if (auth.invitedBy != null && auth.invitedBy!.isNotEmpty) {
+      return auth.invitedBy!;
+    }
+
+    // 2. Fallback: name embedded in the profile data returned after login
+    final profile = auth.currentUser;
+    if (profile != null) {
+      for (final key in ['care_manager', 'careManager', 'assigned_care_manager']) {
+        final cm = profile[key];
+        if (cm is Map) {
+          final n = (cm['name'] ?? '').toString().trim();
+          if (n.isNotEmpty) return n;
+          final f = (cm['f_name'] ?? '').toString().trim();
+          final l = (cm['l_name'] ?? '').toString().trim();
+          final full = '$f $l'.trim();
+          if (full.isNotEmpty) return full;
+        }
+      }
+      for (final key in ['care_manager_name', 'careManagerName']) {
+        final n = (profile[key] ?? '').toString().trim();
+        if (n.isNotEmpty) return n;
+      }
+    }
+
+    return 'Care Manager';
+  }
+
+  /// Resolves the family plan name from AuthService.
+  String _familyName() {
+    final auth = AuthService.instance;
+    if (auth.invitationFamilyName != null && auth.invitationFamilyName!.isNotEmpty) {
+      return auth.invitationFamilyName!;
+    }
+    // Try extracting from profile if available
+    final profile = auth.currentUser;
+    if (profile != null) {
+      for (final key in ['family_name', 'familyName', 'plan_name']) {
+        final n = (profile[key] ?? '').toString().trim();
+        if (n.isNotEmpty) return n;
+      }
+    }
+    return 'your family';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final careManager = _careManagerName();
+    final familyLabel = _familyName();
+    final firstName = careManager.split(' ').first;
+
     return Scaffold(
       backgroundColor: _brand,
       body: SafeArea(
@@ -77,7 +139,7 @@ class WelcomeScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 40),
                   child: Text(
-                    'Your profile is active and linked to the Sharma family plan. Amit is here whenever you need anything.',
+                    'Your profile is active and linked to the $familyLabel health plan. $firstName is here whenever you need anything.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.8),
@@ -101,9 +163,9 @@ class WelcomeScreen extends StatelessWidget {
                       CircleAvatar(
                         radius: 24,
                         backgroundColor: const Color(0xFFE8D5F5),
-                        child: const Text(
-                          'AP',
-                          style: TextStyle(
+                        child: Text(
+                          _initials(careManager),
+                          style: const TextStyle(
                             color: _brand,
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
@@ -111,18 +173,18 @@ class WelcomeScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      const Column(
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Amit Patel',
-                            style: TextStyle(
+                            careManager,
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
                             ),
                           ),
-                          Text(
+                          const Text(
                             'Your Care\nManager',
                             style: TextStyle(
                               color: Colors.white70,

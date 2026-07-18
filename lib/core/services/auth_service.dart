@@ -18,6 +18,12 @@ class AuthService {
   /// Invitation token from the deep-link URL, set before auth begins.
   String? invitationToken;
 
+  /// Care manager name from the invitation deep link (e.g. "Dr. Priya Nair").
+  String? invitedBy;
+
+  /// Family plan name from the invitation deep link (e.g. "Sharma family").
+  String? invitationFamilyName;
+
   Future<void> sendOtp(String mobile) async {
     if (useMockAuth) {
       await Future<void>.delayed(const Duration(milliseconds: 500));

@@ -134,6 +134,9 @@ class _InvitationScreenState extends State<InvitationScreen> {
     if (widget.token != null) {
       AuthService.instance.invitationToken = widget.token;
     }
+    // Store invitation context so WelcomeScreen can show real info
+    AuthService.instance.invitedBy = widget.invitedBy.isNotEmpty ? widget.invitedBy : null;
+    AuthService.instance.invitationFamilyName = widget.familyName.isNotEmpty ? widget.familyName : null;
 
     return Scaffold(
       backgroundColor: _brand,

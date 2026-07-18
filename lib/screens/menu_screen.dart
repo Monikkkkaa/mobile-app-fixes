@@ -10,6 +10,7 @@ import 'apps_screen.dart';
 import 'care_plan_screen.dart';
 import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
+import 'family_members_screen.dart';
 import 'notification_screen.dart';
 import 'profile_screen.dart';
 
@@ -33,6 +34,7 @@ class _MenuScreenState extends State<MenuScreen> {
   List<Map<String, dynamic>> _careActions = const [];
   List<ServiceRequestItem> _serviceRequests = const [];
   List<Map<String, dynamic>> _appointmentRequests = const [];
+  List<ServicePatientOption> _members = const [];
   bool _uploadingTestReport = false;
 
   @override
@@ -49,6 +51,7 @@ class _MenuScreenState extends State<MenuScreen> {
       _safeLoad(() => AuthService.instance.getTodayCareActions()),
       _safeLoad(() => HealthServicesApi.instance.listMyRequests()),
       _safeLoad(_loadAppointmentRequests),
+      _safeLoad(() => HealthServicesApi.instance.listRequestPatients()),
     ]);
 
     if (!mounted) return;
@@ -63,6 +66,9 @@ class _MenuScreenState extends State<MenuScreen> {
           ? results[4] as List<ServiceRequestItem>
           : const [];
       _appointmentRequests = _mapList(results[5]);
+      _members = results[6] is List<ServicePatientOption>
+          ? results[6] as List<ServicePatientOption>
+          : const [];
     });
   }
 
@@ -331,12 +337,12 @@ class _MenuScreenState extends State<MenuScreen> {
                         iconColor: const Color(0xFFC07B18),
                         iconBg: const Color(0xFFF7F0E7),
                         title: 'Family',
-                        subtitle: '4 members',
-                        onTap: () => _showPlaceholder(
-                          context,
-                          'Family',
-                          Icons.group_outlined,
-                        ),
+                        subtitle: _members.isEmpty
+                            ? 'View family members'
+                            : _members.length == 1
+                                ? '1 member'
+                                : '${_members.length} members',
+                        onTap: () => _open(context, const FamilyMembersScreen()),
                       ),
                       _MenuTileData(
                         icon: Icons.notifications_none_outlined,
@@ -633,6 +639,39 @@ class _UpcomingCard extends StatelessWidget {
     final appointment = appointments.isNotEmpty ? appointments.first : null;
     final service = serviceRequests.isNotEmpty ? serviceRequests.first : null;
 
+    if (appointment == null && service == null) {
+      return _Panel(
+        padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Upcoming',
+                    style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w900),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {},
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    foregroundColor: _brand,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('See all', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text('No upcoming events at the moment.', style: TextStyle(color: _muted, fontSize: 13)),
+          ],
+        ),
+      );
+    }
+
     return _Panel(
       padding: EdgeInsets.zero,
       child: Column(
@@ -679,17 +718,8 @@ class _UpcomingCard extends StatelessWidget {
               subtitle: _appointmentSubtitle(appointment),
               action: _appointmentAction(appointment),
             ),
-          if (appointment == null)
-          _UpcomingRow(
-            icon: Icons.videocam_outlined,
-            iconColor: const Color(0xFF4F73C8),
-            iconBg: const Color(0xFFEAF0FF),
-            label: 'Appointment',
-            title: 'Dr. Mehta · Cardiology',
-            subtitle: 'Thu, 26 Jun · 11:00',
-            action: 'Join',
-          ),
-          const Divider(height: 1, color: _line),
+          if (appointment != null && service != null)
+            const Divider(height: 1, color: _line),
           if (service != null)
             _UpcomingRow(
               icon: Icons.home_outlined,
@@ -704,16 +734,6 @@ class _UpcomingCard extends StatelessWidget {
                   : service.status,
               action: 'Details',
             ),
-          if (service == null)
-          _UpcomingRow(
-            icon: Icons.home_outlined,
-            iconColor: const Color(0xFF269B70),
-            iconBg: const Color(0xFFE9F8F0),
-            label: 'Home visit',
-            title: 'Phlebotomy · blood draw',
-            subtitle: 'Sat, 28 Jun · 09:30',
-            action: 'Details',
-          ),
         ],
       ),
     );
@@ -817,7 +837,7 @@ class _VitalsRow extends StatelessWidget {
           child: _VitalCard(
             icon: Icons.monitor_heart_outlined,
             iconColor: const Color(0xFF20965F),
-            value: _metricValue(readings, 'steps', fallback: '6,240'),
+            value: _metricValue(readings, 'steps', fallback: '0'),
             label: 'Steps',
           ),
         ),
@@ -826,7 +846,7 @@ class _VitalsRow extends StatelessWidget {
           child: _VitalCard(
             icon: Icons.favorite_border,
             iconColor: const Color(0xFFD03C3C),
-            value: _metricValue(readings, 'heart_rate', fallback: '72'),
+            value: _metricValue(readings, 'heart_rate', fallback: '-'),
             label: 'bpm',
             sublabel: 'Heart rate',
           ),
@@ -836,7 +856,7 @@ class _VitalsRow extends StatelessWidget {
           child: _VitalCard(
             icon: Icons.dark_mode_outlined,
             iconColor: const Color(0xFF3C58B8),
-            value: _metricValue(readings, 'sleep_asleep', fallback: '7h 20m'),
+            value: _metricValue(readings, 'sleep_asleep', fallback: '-'),
             label: 'Sleep',
           ),
         ),
@@ -944,13 +964,16 @@ class _PrioritiesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final completed = careActions.where(_isCompletedAction).length;
     final total = careActions.length;
-    final actionProgress = total == 0 ? .50 : completed / total;
-    final percent = total == 0 ? '62%' : '${(actionProgress * 100).round()}%';
+    final actionProgress = total == 0 ? 0.0 : completed / total;
+    final percent = total == 0 ? '0%' : '${(actionProgress * 100).round()}%';
     final steps = _metricNumber(readings, 'steps');
-    final stepsProgress = steps == null ? .78 : (steps / 8000).clamp(0, 1).toDouble();
+    final stepsProgress = steps == null ? 0.0 : (steps / 8000).clamp(0, 1).toDouble();
     final stepsValue = steps == null
-        ? '6,200 / 8,000 steps'
+        ? '0 / 8,000 steps'
         : '${steps.toStringAsFixed(0)} / 8,000 steps';
+
+    final meds = careActions.where(_looksLikeMedicationAction).toList();
+    final tasks = careActions.where((a) => !_looksLikeMedicationAction(a)).toList();
 
     return _Panel(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
@@ -993,20 +1016,24 @@ class _PrioritiesCard extends StatelessWidget {
             progress: stepsProgress,
             color: const Color(0xFF20965F),
           ),
-          const SizedBox(height: 10),
-          _ProgressLine(
-            label: 'Blood sugar logs',
-            value: _careActionProgressText(careActions, fallback: '1 of 2 logged today'),
-            progress: actionProgress,
-            color: const Color(0xFF2E73E6),
-          ),
-          const SizedBox(height: 10),
-          _ProgressLine(
-            label: 'Medication',
-            value: _careActionProgressText(careActions, fallback: '1 of 2 taken'),
-            progress: actionProgress,
-            color: _brand,
-          ),
+          if (tasks.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _ProgressLine(
+              label: 'Care tasks',
+              value: _careActionProgressText(tasks, fallback: ''),
+              progress: tasks.where(_isCompletedAction).length / tasks.length,
+              color: const Color(0xFF2E73E6),
+            ),
+          ],
+          if (meds.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _ProgressLine(
+              label: 'Medication',
+              value: _careActionProgressText(meds, fallback: ''),
+              progress: meds.where(_isCompletedAction).length / meds.length,
+              color: _brand,
+            ),
+          ],
         ],
       ),
     );
@@ -1020,8 +1047,45 @@ class _GoalsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = carePlans.isNotEmpty ? carePlans.first : null;
-    final secondary = carePlans.length > 1 ? carePlans[1] : null;
+    final Map<String, dynamic>? primary = carePlans.isNotEmpty ? carePlans.first : null;
+    final Map<String, dynamic>? secondary = carePlans.length > 1 ? carePlans[1] : null;
+
+    if (primary == null) {
+      return _Panel(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const _SoftIcon(
+                  icon: Icons.flag_outlined,
+                  iconColor: Color(0xFFAF7418),
+                  iconBg: Color(0xFFF7F0E7),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Long-term goals',
+                    style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {},
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: _brand,
+                  ),
+                  child: const Text('View', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text('No goals set yet.', style: TextStyle(color: _muted, fontSize: 13)),
+          ],
+        ),
+      );
+    }
 
     return _Panel(
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
@@ -1060,38 +1124,21 @@ class _GoalsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (primary != null)
-            _ProgressLine(
-              label: _carePlanTitle(primary, fallback: 'Lower HbA1c to 6.5%'),
-              value: _carePlanSummary(primary, fallback: '8.2% now'),
-              progress: _carePlanProgress(primary, fallback: .34),
-              color: const Color(0xFFC93636),
-            ),
-          if (primary != null && secondary != null)
+          _ProgressLine(
+            label: _carePlanTitle(primary, fallback: ''),
+            value: _carePlanSummary(primary, fallback: ''),
+            progress: _carePlanProgress(primary, fallback: 0.0),
+            color: const Color(0xFFC93636),
+          ),
+          if (secondary != null) ...[
             const SizedBox(height: 11),
-          if (secondary != null)
             _ProgressLine(
-              label: _carePlanTitle(secondary, fallback: 'Reach 75 kg'),
-              value: _carePlanSummary(secondary, fallback: '79 to 75 kg'),
-              progress: _carePlanProgress(secondary, fallback: .62),
+              label: _carePlanTitle(secondary, fallback: ''),
+              value: _carePlanSummary(secondary, fallback: ''),
+              progress: _carePlanProgress(secondary, fallback: 0.0),
               color: const Color(0xFFA56610),
             ),
-          if (primary == null)
-          const _ProgressLine(
-            label: 'Lower HbA1c to 6.5%',
-            value: '8.2% now · target Dec',
-            progress: .34,
-            color: Color(0xFFC93636),
-          ),
-          if (primary == null)
-          const SizedBox(height: 11),
-          if (primary == null)
-          const _ProgressLine(
-            label: 'Reach 75 kg',
-            value: '79 → 75 kg',
-            progress: .62,
-            color: Color(0xFFA56610),
-          ),
+          ],
         ],
       ),
     );
@@ -1106,10 +1153,38 @@ class _MedicationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final medications = careActions.where(_looksLikeMedicationAction).toList();
-    final shown = medications.isNotEmpty ? medications : careActions;
-    final due = shown.where((action) => !_isCompletedAction(action)).length;
-    final first = shown.isNotEmpty ? shown.first : null;
-    final second = shown.length > 1 ? shown[1] : null;
+    final due = medications.where((action) => !_isCompletedAction(action)).length;
+    final Map<String, dynamic>? first = medications.isNotEmpty ? medications[0] : null;
+    final Map<String, dynamic>? second = medications.length > 1 ? medications[1] : null;
+
+    if (first == null) {
+      return _Panel(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const _SoftIcon(
+                  icon: Icons.attach_file,
+                  iconColor: Color(0xFF2F73E7),
+                  iconBg: Color(0xFFEAF1FF),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Medications',
+                    style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900),
+                  ),
+                ),
+                const Text('All', style: TextStyle(color: _brand, fontSize: 12, fontWeight: FontWeight.w900)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text('No medications listed.', style: TextStyle(color: _muted, fontSize: 13)),
+          ],
+        ),
+      );
+    }
 
     return _Panel(
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
@@ -1141,7 +1216,7 @@ class _MedicationCard extends StatelessWidget {
                 ),
                 child: Text(
                   due == 0 ? '0 due' : '$due due',
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Color(0xFFB26D10),
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
@@ -1160,50 +1235,31 @@ class _MedicationCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 17),
-          if (first != null)
-            _MedicationRow(
-              dotColor: _isCompletedAction(first)
-                  ? const Color(0xFFD4D0DB)
-                  : const Color(0xFFC17A12),
-              title: _careActionTitle(first, fallback: 'Metformin'),
-              subtitle: _careActionSubtitle(first, fallback: '500 mg'),
-              time: _careActionTime(first, fallback: '08:00'),
-              timeColor: _isCompletedAction(first)
-                  ? _muted
-                  : const Color(0xFFC17A12),
-            ),
-          if (first != null && second != null)
+          _MedicationRow(
+            dotColor: _isCompletedAction(first)
+                ? const Color(0xFFD4D0DB)
+                : const Color(0xFFC17A12),
+            title: _careActionTitle(first, fallback: ''),
+            subtitle: _careActionSubtitle(first, fallback: ''),
+            time: _careActionTime(first, fallback: ''),
+            timeColor: _isCompletedAction(first)
+                ? _muted
+                : const Color(0xFFC17A12),
+          ),
+          if (second != null) ...[
             const Divider(height: 22, color: _line),
-          if (second != null)
             _MedicationRow(
               dotColor: _isCompletedAction(second)
                   ? const Color(0xFFD4D0DB)
                   : const Color(0xFFC17A12),
-              title: _careActionTitle(second, fallback: 'Atorvastatin'),
-              subtitle: _careActionSubtitle(second, fallback: '10 mg'),
-              time: _careActionTime(second, fallback: '21:00'),
+              title: _careActionTitle(second, fallback: ''),
+              subtitle: _careActionSubtitle(second, fallback: ''),
+              time: _careActionTime(second, fallback: ''),
               timeColor: _isCompletedAction(second)
                   ? _muted
                   : const Color(0xFFC17A12),
             ),
-          if (first == null)
-          const _MedicationRow(
-            dotColor: Color(0xFFC17A12),
-            title: 'Metformin',
-            subtitle: '500 mg · after breakfast',
-            time: '08:00',
-            timeColor: Color(0xFFC17A12),
-          ),
-          if (first == null)
-          const Divider(height: 22, color: _line),
-          if (first == null)
-          const _MedicationRow(
-            dotColor: Color(0xFFD4D0DB),
-            title: 'Atorvastatin',
-            subtitle: '10 mg · after dinner',
-            time: '21:00',
-            timeColor: _muted,
-          ),
+          ],
         ],
       ),
     );

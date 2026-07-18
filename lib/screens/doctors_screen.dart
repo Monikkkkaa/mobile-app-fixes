@@ -1562,9 +1562,6 @@ class _RequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusText = request.status.trim().isEmpty
-        ? 'Sent'
-        : request.status[0].toUpperCase() + request.status.substring(1);
     return GestureDetector(
       onTap: () {
         Navigator.of(context).push(
@@ -1643,37 +1640,8 @@ class _RequestCard extends StatelessWidget {
                   ],
                 ),
               ),
-              // Status badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.schedule_rounded,
-                      size: 11,
-                      color: Color(0xFFF59E0B),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      statusText,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFF59E0B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              // Status badge (color-coded per status)
+              _AppointmentStatusBadge(status: request.status),
             ],
           ),
           const SizedBox(height: 14),
@@ -1771,6 +1739,128 @@ class _RequestCard extends StatelessWidget {
         ],
       ),
     ),
+    );
+  }
+}
+
+// ─── Appointment Status Badge ──────────────────────────────────────────────────
+
+class _AppointmentStatusBadge extends StatelessWidget {
+  final String status;
+  const _AppointmentStatusBadge({required this.status});
+
+  static String _cap(String s) => s.trim().isEmpty
+      ? ''
+      : s.trim()[0].toUpperCase() +
+          s.trim().substring(1).replaceAll('_', ' ');
+
+  (Color, Color, Color, IconData, String) get _style {
+    switch (status.trim().toLowerCase()) {
+      case 'sent':
+      case 'pending':
+      case 'requested':
+        return (
+          const Color(0xFFFFFBEB),
+          const Color(0xFFFDE68A),
+          const Color(0xFFD97706),
+          Icons.send_rounded,
+          status.trim().isEmpty ? 'Sent' : _cap(status),
+        );
+      case 'confirmed':
+      case 'approved':
+      case 'accepted':
+        return (
+          const Color(0xFFEFF6FF),
+          const Color(0xFFBFDBFE),
+          const Color(0xFF1D6FDB),
+          Icons.check_circle_outline_rounded,
+          _cap(status),
+        );
+      case 'scheduled':
+        return (
+          const Color(0xFFEDE9FF),
+          const Color(0xFFC4B5FD),
+          const Color(0xFF5B21B6),
+          Icons.event_available_rounded,
+          'Scheduled',
+        );
+      case 'in_progress':
+      case 'inprogress':
+      case 'ongoing':
+        return (
+          const Color(0xFFECFDF5),
+          const Color(0xFF6EE7B7),
+          const Color(0xFF059669),
+          Icons.timelapse_rounded,
+          'In Progress',
+        );
+      case 'completed':
+      case 'done':
+      case 'visited':
+        return (
+          const Color(0xFFE6FAF0),
+          const Color(0xFF6EE7B7),
+          const Color(0xFF0A7E53),
+          Icons.task_alt_rounded,
+          _cap(status),
+        );
+      case 'cancelled':
+      case 'canceled':
+      case 'rejected':
+      case 'declined':
+        return (
+          const Color(0xFFFFEDED),
+          const Color(0xFFFCA5A5),
+          const Color(0xFFD93025),
+          Icons.cancel_outlined,
+          _cap(status),
+        );
+      case 'no_show':
+      case 'noshow':
+      case 'absent':
+        return (
+          const Color(0xFFF3F4F6),
+          const Color(0xFFD1D5DB),
+          const Color(0xFF6B7280),
+          Icons.person_off_outlined,
+          'No Show',
+        );
+      default:
+        return (
+          const Color(0xFFF3F4F6),
+          const Color(0xFFD1D5DB),
+          const Color(0xFF6B7280),
+          Icons.help_outline_rounded,
+          status.trim().isEmpty ? 'Sent' : _cap(status),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, border, fg, icon, label) = _style;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
