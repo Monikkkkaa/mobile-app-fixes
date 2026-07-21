@@ -79,7 +79,7 @@ class ApiClient {
     String? token,
     Map<String, String> metadata = const {},
   }) async {
-    final request = http.MultipartRequest('POST', _uri('/upload'));
+    final request = http.MultipartRequest('POST', _uri('/api/v1/upload'));
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
     request.fields['type'] = type;
     request.fields.addAll(metadata);
