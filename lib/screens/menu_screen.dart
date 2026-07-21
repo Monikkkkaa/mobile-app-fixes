@@ -11,6 +11,7 @@ import 'care_plan_screen.dart';
 import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
 import 'family_members_screen.dart';
+import 'medical_records_vault_screen.dart';
 import 'notification_screen.dart';
 import 'profile_screen.dart';
 
@@ -278,21 +279,15 @@ class _MenuScreenState extends State<MenuScreen> {
                         iconBg: const Color(0xFFF0F0F3),
                         title: 'Health records',
                         subtitle: _healthRecordsSubtitle(_profile),
-                        onTap: () => _showPlaceholder(
-                          context,
-                          'Health records',
-                          Icons.description_outlined,
-                        ),
+                        onTap: () => _open(context, const MedicalRecordsVaultScreen()),
                       ),
                       _MenuTileData(
                         icon: Icons.upload_file_outlined,
                         iconColor: const Color(0xFF229A6F),
                         iconBg: const Color(0xFFE8F7F1),
                         title: 'Upload test report',
-                        subtitle: _uploadingTestReport
-                            ? 'Uploading selected file...'
-                            : 'PDF, image, or document',
-                        onTap: _uploadTestReport,
+                        subtitle: 'PDF, image, or document',
+                        onTap: () => _open(context, const MedicalRecordsVaultScreen()),
                       ),
                       _MenuTileData(
                         icon: Icons.local_hospital_outlined,
