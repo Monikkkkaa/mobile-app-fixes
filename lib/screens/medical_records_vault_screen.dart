@@ -216,7 +216,7 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: Colors.slate.shade900,
+              color: const Color(0xFF0F172A),
               child: Row(
                 children: [
                   Expanded(
@@ -336,7 +336,7 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                         Text(
                           'Failed to load records: $_error',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.slate),
+                          style: const TextStyle(color: Color(0xFF64748B)),
                         ),
                         const SizedBox(height: 16),
                         FilledButton(
@@ -405,7 +405,7 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                                     Text(
                                       'Upload & view lab test reports, prescriptions, X-rays, and medical documents.',
                                       style: TextStyle(
-                                        color: Colors.white90,
+                                        color: Colors.white70,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -534,7 +534,7 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                           SizedBox(height: 8),
                           Text(
                             'Uploading document...',
-                            style: TextStyle(fontSize: 12, color: Colors.slate),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
