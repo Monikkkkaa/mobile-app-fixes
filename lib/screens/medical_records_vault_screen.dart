@@ -104,15 +104,24 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
 
     final file = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx'],
+      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
       allowMultiple: false,
+      withData: true,
     );
 
     if (!mounted || file == null || file.files.isEmpty) return;
 
     final selected = file.files.single;
+    final bytes = selected.bytes;
     final path = selected.path;
-    if (path == null || path.isEmpty) {
+    final name = selected.name;
+
+    if (!_isValidDocumentExtension(name)) {
+      _showInvalidFileAlert();
+      return;
+    }
+
+    if ((bytes == null || bytes.isEmpty) && (path == null || path.isEmpty)) {
       _showSnack('Selected file cannot be accessed on this device.');
       return;
     }
@@ -124,6 +133,8 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
       final token = await AuthService.instance.ensureAccessToken();
       final response = await ApiClient.instance.uploadFile(
         filePath: path,
+        fileBytes: bytes,
+        fileName: name,
         type: 'aadhaar', // Document upload type
         token: token,
       );
@@ -289,6 +300,37 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  bool _isValidDocumentExtension(String fileName) {
+    final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : '';
+    return const {'pdf', 'png', 'jpg', 'jpeg', 'webp'}.contains(ext);
+  }
+
+  void _showInvalidFileAlert() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.orange),
+            SizedBox(width: 8),
+            Text('Invalid File Format'),
+          ],
+        ),
+        content: const Text(
+          'Only PDF, PNG, JPG, JPEG, and WebP files are allowed to be uploaded.',
+          style: TextStyle(fontSize: 14),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
       ),
     );
   }

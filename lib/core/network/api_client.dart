@@ -72,7 +72,9 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> uploadFile({
-    required String filePath,
+    String? filePath,
+    List<int>? fileBytes,
+    String? fileName,
     required String type,
     String? token,
     Map<String, String> metadata = const {},
@@ -81,7 +83,18 @@ class ApiClient {
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
     request.fields['type'] = type;
     request.fields.addAll(metadata);
-    request.files.add(await http.MultipartFile.fromPath('file', filePath));
+
+    if (fileBytes != null && fileBytes.isNotEmpty) {
+      request.files.add(http.MultipartFile.fromBytes(
+        'file',
+        fileBytes,
+        filename: fileName ?? 'upload_file',
+      ));
+    } else if (filePath != null && filePath.isNotEmpty) {
+      request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    } else {
+      throw const ApiException(400, 'No file data or path provided for upload');
+    }
 
     final res = await _client.send(request);
     final body = await res.stream.bytesToString();

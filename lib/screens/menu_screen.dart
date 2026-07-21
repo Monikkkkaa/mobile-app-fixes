@@ -137,14 +137,43 @@ class _MenuScreenState extends State<MenuScreen> {
 
     final file = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
       allowMultiple: false,
+      withData: true,
     );
     if (!mounted || file == null || file.files.isEmpty) return;
 
     final selected = file.files.single;
+    final bytes = selected.bytes;
     final path = selected.path;
-    if (path == null || path.isEmpty) {
+    final ext = selected.name.contains('.') ? selected.name.split('.').last.toLowerCase() : '';
+
+    if (!const {'pdf', 'png', 'jpg', 'jpeg', 'webp'}.contains(ext)) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.orange),
+              SizedBox(width: 8),
+              Text('Invalid File Format'),
+            ],
+          ),
+          content: const Text(
+            'Only PDF, PNG, JPG, JPEG, and WebP files are allowed.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    if ((bytes == null || bytes.isEmpty) && (path == null || path.isEmpty)) {
       _showSnack('This file cannot be uploaded from this device.');
       return;
     }
@@ -158,7 +187,9 @@ class _MenuScreenState extends State<MenuScreen> {
       final token = await AuthService.instance.ensureAccessToken();
       await ApiClient.instance.uploadFile(
         filePath: path,
-        type: 'test_report',
+        fileBytes: bytes,
+        fileName: selected.name,
+        type: 'aadhaar',
         token: token,
         metadata: {
           if (reportName.trim().isNotEmpty) 'name': reportName.trim(),
