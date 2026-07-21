@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import '../config/app_config.dart';
 
 class ApiClient {
@@ -71,6 +72,29 @@ class ApiClient {
     return fallback;
   }
 
+MediaType? _resolveMediaType(String name) {
+  final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+  switch (ext) {
+    case 'pdf':
+      return MediaType('application', 'pdf');
+    case 'png':
+      return MediaType('image', 'png');
+    case 'jpg':
+    case 'jpeg':
+      return MediaType('image', 'jpeg');
+    case 'webp':
+      return MediaType('image', 'webp');
+    case 'mp4':
+      return MediaType('video', 'mp4');
+    case 'webm':
+      return MediaType('video', 'webm');
+    case 'mov':
+      return MediaType('video', 'quicktime');
+    default:
+      return null;
+  }
+}
+
   Future<Map<String, dynamic>> uploadFile({
     String? filePath,
     List<int>? fileBytes,
@@ -84,14 +108,25 @@ class ApiClient {
     request.fields['type'] = type;
     request.fields.addAll(metadata);
 
+    final name = fileName ??
+        (filePath != null && filePath.contains('/')
+            ? filePath.split('/').last
+            : 'upload.pdf');
+    final mediaType = _resolveMediaType(name);
+
     if (fileBytes != null && fileBytes.isNotEmpty) {
       request.files.add(http.MultipartFile.fromBytes(
         'file',
         fileBytes,
-        filename: fileName ?? 'upload_file',
+        filename: name,
+        contentType: mediaType,
       ));
     } else if (filePath != null && filePath.isNotEmpty) {
-      request.files.add(await http.MultipartFile.fromPath('file', filePath));
+      request.files.add(await http.MultipartFile.fromPath(
+        'file',
+        filePath,
+        contentType: mediaType,
+      ));
     } else {
       throw const ApiException(400, 'No file data or path provided for upload');
     }

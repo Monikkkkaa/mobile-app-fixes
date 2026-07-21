@@ -149,9 +149,11 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
         throw Exception('Server did not return a valid file URL');
       }
 
+      String fullUrl = newUrl.startsWith('http') ? newUrl : '${AppConfig.baseUrl}$newUrl';
+
       // Update local & backend profile
       final currentUrls = _getCategoryUrls(cat.key);
-      final updatedUrls = [...currentUrls, newUrl];
+      final updatedUrls = [...currentUrls, fullUrl];
 
       await AuthService.instance.updateProfile({
         cat.key: updatedUrls,
