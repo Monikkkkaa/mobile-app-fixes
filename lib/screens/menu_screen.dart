@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
+import '../core/services/care_plan_service.dart';
 import '../core/services/health_services_api.dart';
 import '../core/services/wearables_service.dart';
 import 'app_bottom_nav.dart';
@@ -12,6 +13,7 @@ import 'dashboard_screen.dart';
 import 'doctors_screen.dart';
 import 'family_members_screen.dart';
 import 'medical_records_vault_screen.dart';
+import 'medications_screen.dart';
 import 'notification_screen.dart';
 import 'profile_screen.dart';
 
@@ -48,8 +50,8 @@ class _MenuScreenState extends State<MenuScreen> {
     final results = await Future.wait<Object?>([
       _safeLoad(() => AuthService.instance.getProfile()),
       _safeLoad(() => WearablesService.instance.latestReadings()),
-      _safeLoad(() => AuthService.instance.getCarePlans()),
-      _safeLoad(() => AuthService.instance.getTodayCareActions()),
+      _safeLoad(() => CarePlanService.instance.getCarePlans()),
+      _safeLoad(() => CarePlanService.instance.getTodayActions()),
       _safeLoad(() => HealthServicesApi.instance.listMyRequests()),
       _safeLoad(_loadAppointmentRequests),
       _safeLoad(() => HealthServicesApi.instance.listRequestPatients()),
@@ -340,6 +342,14 @@ class _MenuScreenState extends State<MenuScreen> {
                           fallback: 'Plans, tasks & daily check-ins',
                         ),
                         onTap: () => _open(context, const CarePlanScreen()),
+                      ),
+                      _MenuTileData(
+                        icon: Icons.medication_outlined,
+                        iconColor: const Color(0xFFE11D48),
+                        iconBg: const Color(0xFFFCE8EC),
+                        title: 'Medications',
+                        subtitle: 'Doses, reminders & adherence',
+                        onTap: () => _open(context, const MedicationsScreen()),
                       ),
                       _MenuTileData(
                         icon: Icons.explore_outlined,

@@ -8,6 +8,7 @@ import 'apps_screen.dart';
 import 'menu_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointment_detail_screen.dart';
+import 'doctor_appointment_request_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
@@ -479,11 +480,14 @@ class _DoctorCard extends StatelessWidget {
                 height: 36,
                 child: ElevatedButton(
                   onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => _RequestAppointmentSheet(doctor: doctor),
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DoctorAppointmentRequestScreen(
+                          doctorId: doctor.doctorUserId ?? '',
+                          doctorName: doctor.name,
+                          initialSpecialty: doctor.specialty,
+                        ),
+                      ),
                     );
                   },
                   style: ElevatedButton.styleFrom(

@@ -215,6 +215,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
   Map<String, dynamic> _statusConfig(String status) {
     switch (status.toLowerCase()) {
       case 'scheduled':
+      case 'confirmed':
         return {
           'bg': const Color(0xFFECFDF5),
           'border': const Color(0xFFA7F3D0),
@@ -331,7 +332,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                               child: Text('No data found',
                                   style: TextStyle(
                                       color: Color(0xFF9CA3AF))))
-                          : _DetailBody(
+                          : _AppointmentReferenceBody(
                               request: _request!,
                               user: _user,
                               statusBadge: _statusBadge,
@@ -341,10 +342,9 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
             ),
             // ── Action buttons ────────────────────────────────────────────
             if (!_isLoading && _request != null && !isFinal)
-              _ActionBar(
-                isUpdating: _isUpdating,
-                onComplete: () => _showStatusSheet('complete'),
-                onCancel: () => _showStatusSheet('cancelled'),
+              _AppointmentReferenceActions(
+                onReschedule: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please contact your Care Manager to reschedule.'))),
+                onDirections: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Directions will be available once the clinic location is confirmed.'))),
               ),
           ],
         ),
@@ -354,6 +354,56 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
 }
 
 // ─── Action Bar ───────────────────────────────────────────────────────────────
+
+class _AppointmentReferenceBody extends StatelessWidget {
+  final Map<String, dynamic> request;
+  final Map<String, dynamic>? user;
+  final Widget Function(String) statusBadge;
+  final String Function(String?) fmt;
+  final String Function(String?) fmtDate;
+  const _AppointmentReferenceBody({required this.request, required this.user, required this.statusBadge, required this.fmt, required this.fmtDate});
+
+  String _value(List<String> keys, [String fallback = '—']) { for (final key in keys) { final value = request[key]?.toString(); if (value != null && value.isNotEmpty) return value; } return fallback; }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _value(['status'], 'confirmed');
+    final doctor = _value(['doctor_name', 'provider_name'], user?['name']?.toString() ?? 'Doctor');
+    final specialty = _value(['specialty', 'doctor_specialty'], 'Specialist consultation');
+    final scheduled = _value(['scheduled_at', 'appointment_at', 'preferred_datetime'], '');
+    final location = _value(['hospital', 'clinic_name', 'location'], 'Clinic location to be confirmed');
+    final address = _value(['address', 'clinic_address'], 'Your Care Manager will share the address.');
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 18), children: [
+      Align(alignment: Alignment.centerLeft, child: statusBadge(status == 'scheduled' ? 'scheduled' : status)),
+      const SizedBox(height: 10),
+      Text(doctor, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF24212B))),
+      const SizedBox(height: 3),
+      Text(specialty, style: const TextStyle(fontSize: 12, color: Color(0xFF8D8998))),
+      const SizedBox(height: 13),
+      Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13), decoration: BoxDecoration(color: _brand, borderRadius: BorderRadius.circular(13)), child: Row(children: [
+        Expanded(child: _Timing(label: 'DATE', value: scheduled.isEmpty ? 'To be confirmed' : fmtDate(scheduled))),
+        Container(width: 1, height: 31, color: const Color(0x55FFFFFF)),
+        Expanded(child: _Timing(label: 'TIME', value: scheduled.isEmpty ? 'To be confirmed' : fmt(scheduled).split('  ').last)),
+      ])),
+      const SizedBox(height: 17),
+      const Text('Location', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF393541))),
+      const SizedBox(height: 7),
+      Container(decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE9E5EF)), borderRadius: BorderRadius.circular(12)), child: Column(children: [
+        ListTile(leading: Container(width: 29, height: 29, decoration: BoxDecoration(color: const Color(0xFFF1E9FF), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.business_outlined, color: _brand, size: 16)), title: Text(location, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)), subtitle: Text(address, style: const TextStyle(fontSize: 9, color: Color(0xFF8D8998)))),
+        Container(height: 75, alignment: Alignment.center, decoration: const BoxDecoration(color: Color(0xFFF5EEFF), borderRadius: BorderRadius.vertical(bottom: Radius.circular(12))), child: const Text('MAP · CLINIC LOCATION', style: TextStyle(color: _brand, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .6))),
+      ])),
+      const SizedBox(height: 16),
+      Row(children: [const Text('Documents shared with doctor', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF393541))), const Spacer(), TextButton(onPressed: () {}, child: const Text('Manage', style: TextStyle(color: _brand, fontSize: 10, fontWeight: FontWeight.w800)))]),
+      _DocumentRow(title: 'Appointment request summary'),
+      const SizedBox(height: 7),
+      _DocumentRow(title: request['patient_description']?.toString().isNotEmpty == true ? 'Visit notes' : 'No additional documents'),
+    ]);
+  }
+}
+
+class _Timing extends StatelessWidget { final String label; final String value; const _Timing({required this.label, required this.value}); @override Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(color: Color(0xBBFFFFFF), fontSize: 8, fontWeight: FontWeight.w800)), const SizedBox(height: 3), Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))])); }
+class _DocumentRow extends StatelessWidget { final String title; const _DocumentRow({required this.title}); @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE9E5EF)), borderRadius: BorderRadius.circular(11)), child: Row(children: [Container(width: 26, height: 26, decoration: BoxDecoration(color: const Color(0xFFFFE9E8), borderRadius: BorderRadius.circular(7)), child: const Icon(Icons.description_outlined, color: Color(0xFFD76159), size: 15)), const SizedBox(width: 9), Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))), const Icon(Icons.visibility_outlined, size: 15, color: Color(0xFFA6A0AF))])); }
+class _AppointmentReferenceActions extends StatelessWidget { final VoidCallback onReschedule; final VoidCallback onDirections; const _AppointmentReferenceActions({required this.onReschedule, required this.onDirections}); @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.fromLTRB(16, 9, 16, 16), color: Colors.white, child: Row(children: [Expanded(child: OutlinedButton.icon(onPressed: onReschedule, icon: const Icon(Icons.calendar_today_outlined, size: 14), label: const Text('Reschedule'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF3F3949), side: const BorderSide(color: Color(0xFFE6E1EC)), textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),), const SizedBox(width: 8), Expanded(child: ElevatedButton.icon(onPressed: onDirections, icon: const Icon(Icons.location_on_outlined, size: 15), label: const Text('Directions'), style: ElevatedButton.styleFrom(backgroundColor: _brand, foregroundColor: Colors.white, textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))))])); }
 
 class _ActionBar extends StatelessWidget {
   final bool isUpdating;
