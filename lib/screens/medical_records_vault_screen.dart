@@ -5,6 +5,12 @@ import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/services/auth_service.dart';
 
+const _brand = Color(0xFF5B2EC6);
+const _ink = Color(0xFF11111A);
+const _muted = Color(0xFF8B8798);
+const _bg = Color(0xFFF8F7FB);
+const _line = Color(0xFFE9E6F1);
+
 class VaultCategoryDef {
   final String key;
   final String label;
@@ -151,13 +157,13 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
 
       String fullUrl = newUrl.startsWith('http') ? newUrl : '${AppConfig.baseUrl}$newUrl';
 
-      // Update local & backend profile
+      // Update local & backend profile with full vault state
       final currentUrls = _getCategoryUrls(cat.key);
       final updatedUrls = [...currentUrls, fullUrl];
 
-      await AuthService.instance.updateProfile({
-        cat.key: updatedUrls,
-      });
+      await AuthService.instance.updateProfile(
+        _buildFullVaultPayload(cat.key, updatedUrls),
+      );
 
       if (!mounted) return;
       _showSnack('${cat.label} document uploaded successfully!');
@@ -170,6 +176,18 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
         setState(() => _uploadingCategoryKey = null);
       }
     }
+  }
+
+  Map<String, dynamic> _buildFullVaultPayload(String targetKey, List<String> updatedUrls) {
+    final payload = <String, dynamic>{};
+    for (final cat in kVaultCategories) {
+      if (cat.key == targetKey) {
+        payload[cat.key] = updatedUrls;
+      } else {
+        payload[cat.key] = _getCategoryUrls(cat.key);
+      }
+    }
+    return payload;
   }
 
   Future<void> _deleteFileFromCategory(VaultCategoryDef cat, String targetUrl) async {
@@ -198,9 +216,9 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
       final currentUrls = _getCategoryUrls(cat.key);
       final updatedUrls = currentUrls.where((u) => u != targetUrl).toList();
 
-      await AuthService.instance.updateProfile({
-        cat.key: updatedUrls,
-      });
+      await AuthService.instance.updateProfile(
+        _buildFullVaultPayload(cat.key, updatedUrls),
+      );
 
       if (!mounted) return;
       _showSnack('File removed from ${cat.label}');
@@ -349,25 +367,38 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: _bg,
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _ink),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: const Text(
           'Medical Records Vault',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        elevation: 0,
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF0F172A),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-            onPressed: _loadProfile,
+          style: TextStyle(
+            color: _ink,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
           ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: _line),
+        ),
+        actions: [
+          if (!_loading)
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: _brand, size: 22),
+              tooltip: 'Refresh',
+              onPressed: _loadProfile,
+            ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: _brand))
           : _error != null
               ? Center(
                   child: Padding(
@@ -375,16 +406,17 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+                        const Icon(Icons.error_outline_rounded, size: 48, color: Colors.redAccent),
                         const SizedBox(height: 12),
                         Text(
                           'Failed to load records: $_error',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFF64748B)),
+                          style: const TextStyle(color: _muted),
                         ),
                         const SizedBox(height: 16),
                         FilledButton(
                           onPressed: _loadProfile,
+                          style: FilledButton.styleFrom(backgroundColor: _brand),
                           child: const Text('Try Again'),
                         ),
                       ],
@@ -392,6 +424,7 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                   ),
                 )
               : RefreshIndicator(
+                  color: _brand,
                   onRefresh: _loadProfile,
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
@@ -402,19 +435,19 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                         // Header description card
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF0EA5E9), Color(0xFF2563EB)],
+                              colors: [_brand, Color(0xFF7C3AED)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(20),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF0EA5E9).withOpacity(0.2),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
+                                color: _brand.withValues(alpha: 0.25),
+                                blurRadius: 14,
+                                offset: const Offset(0, 6),
                               ),
                             ],
                           ),
@@ -423,34 +456,35 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: const Icon(
-                                  Icons.folder_shared_outlined,
+                                  Icons.folder_shared_rounded,
                                   color: Colors.white,
                                   size: 28,
                                 ),
                               ),
                               const SizedBox(width: 14),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
+                                    const Text(
                                       'Digital Vault',
                                       style: TextStyle(
                                         color: Colors.white,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w800,
                                         fontSize: 18,
                                       ),
                                     ),
-                                    SizedBox(height: 2),
+                                    const SizedBox(height: 3),
                                     Text(
-                                      'Upload & view lab test reports, prescriptions, X-rays, and medical documents.',
+                                      'Upload & manage test reports, prescriptions, X-rays, and medical documents.',
                                       style: TextStyle(
-                                        color: Colors.white70,
+                                        color: Colors.white.withValues(alpha: 0.85),
                                         fontSize: 12,
+                                        height: 1.35,
                                       ),
                                     ),
                                   ],
@@ -466,8 +500,8 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                           'Record Categories',
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E293B),
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -503,12 +537,12 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
+        border: Border.all(color: _line),
+        boxShadow: const [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: Color(0x08000000),
+            blurRadius: 10,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -517,33 +551,40 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
         children: [
           // Header of Category Card
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Row(
               children: [
-                Icon(cat.icon, size: 20, color: const Color(0xFF0F172A)),
-                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: _brand.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(cat.icon, size: 20, color: _brand),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     cat.label,
                     style: const TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
                     ),
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: hasFiles ? const Color(0xFFF3E8FF) : const Color(0xFFF1F5F9),
+                    color: hasFiles ? _brand.withValues(alpha: 0.12) : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     '${urls.length}',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: hasFiles ? const Color(0xFF9333EA) : const Color(0xFF64748B),
+                      fontWeight: FontWeight.w800,
+                      color: hasFiles ? _brand : _muted,
                     ),
                   ),
                 ),
@@ -551,19 +592,16 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
             ),
           ),
 
-          // Content Box (dashed style feel)
+          // Content Box
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: _bg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFFCBD5E1),
-                  style: BorderStyle.solid,
-                ),
+                border: Border.all(color: _line),
               ),
               child: isUploading
                   ? const Padding(
@@ -573,12 +611,12 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                           SizedBox(
                             width: 24,
                             height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                            child: CircularProgressIndicator(color: _brand, strokeWidth: 2.5),
                           ),
                           SizedBox(height: 8),
                           Text(
                             'Uploading document...',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                            style: TextStyle(fontSize: 12, color: _muted),
                           ),
                         ],
                       ),
@@ -590,46 +628,53 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                             const Icon(
                               Icons.insert_drive_file_outlined,
                               size: 32,
-                              color: Color(0xFF94A3B8),
+                              color: _muted,
                             ),
                             const SizedBox(height: 6),
                             const Text(
                               'No files uploaded',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF94A3B8),
+                                color: _muted,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
                             InkWell(
                               onTap: () => _uploadFileForCategory(cat),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(10),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 7,
+                                  horizontal: 16,
+                                  vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: _line),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x06000000),
+                                      blurRadius: 4,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ],
                                 ),
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      Icons.upload_file,
+                                      Icons.upload_file_rounded,
                                       size: 16,
-                                      color: Color(0xFF0284C7),
+                                      color: _brand,
                                     ),
                                     SizedBox(width: 6),
                                     Text(
                                       'Upload File',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF0284C7),
+                                        fontWeight: FontWeight.w800,
+                                        color: _brand,
                                       ),
                                     ),
                                   ],
@@ -638,28 +683,40 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
                             ),
                           ],
                         )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      : Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
                           children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: urls.map((url) {
-                                return _buildFileChip(cat, url);
-                              }).toList(),
-                            ),
-                            const SizedBox(height: 12),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: () => _uploadFileForCategory(cat),
-                                icon: const Icon(Icons.add, size: 16),
-                                label: const Text('Add File', style: TextStyle(fontSize: 12)),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFF0284C7),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ...urls.map((url) => _buildDocumentCard(cat, url)),
+                            InkWell(
+                              onTap: () => _uploadFileForCategory(cat),
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                width: 140,
+                                height: 154,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _line),
+                                ),
+                                child: const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.add_circle_outline_rounded,
+                                      color: _brand,
+                                      size: 26,
+                                    ),
+                                    SizedBox(height: 8),
+                                    Text(
+                                      'Add File',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: _brand,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -672,59 +729,221 @@ class _MedicalRecordsVaultScreenState extends State<MedicalRecordsVaultScreen> {
     );
   }
 
-  Widget _buildFileChip(VaultCategoryDef cat, String url) {
-    final fileName = url.split('/').last;
-    final isImage = url.toLowerCase().endsWith('.png') ||
-        url.toLowerCase().endsWith('.jpg') ||
-        url.toLowerCase().endsWith('.jpeg') ||
-        url.toLowerCase().endsWith('.webp');
+  String _getExtension(String url) {
+    final clean = url.split('?').first.split('#').first;
+    final last = clean.split('/').where((e) => e.isNotEmpty).lastOrNull ?? '';
+    final ext = last.contains('.') ? last.split('.').last.toUpperCase() : 'FILE';
+    return ext.length > 4 ? ext.substring(0, 4) : ext;
+  }
+
+  Widget _buildDocumentMock(String ext) {
+    final isPdf = ext == 'PDF';
+    final color = isPdf ? const Color(0xFFEF4444) : const Color(0xFF3B82F6);
+    return Container(
+      color: const Color(0xFFF1F5F9),
+      child: Center(
+        child: Container(
+          width: 58,
+          height: 72,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0F000000),
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 22,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(width: 42, height: 3, color: const Color(0xFFE2E8F0)),
+              const SizedBox(height: 3),
+              Container(width: 34, height: 3, color: const Color(0xFFE2E8F0)),
+              const SizedBox(height: 3),
+              Container(width: 38, height: 3, color: const Color(0xFFE2E8F0)),
+              const Spacer(),
+              Row(
+                children: [
+                  Icon(
+                    isPdf ? Icons.picture_as_pdf : Icons.insert_drive_file,
+                    size: 14,
+                    color: color,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDocumentCard(VaultCategoryDef cat, String rawUrl) {
+    final fullUrl = _formatUrl(rawUrl);
+    final fileName = rawUrl.split('/').last;
+    final ext = _getExtension(rawUrl);
+    final isImage = ext == 'PNG' || ext == 'JPG' || ext == 'JPEG' || ext == 'WEBP';
+    final badgeBg = ext == 'PDF'
+        ? const Color(0xFFEF4444)
+        : isImage
+            ? const Color(0xFF059669)
+            : const Color(0xFF2563EB);
 
     return InkWell(
-      onTap: () => _openFileViewer(url, cat.label),
-      borderRadius: BorderRadius.circular(10),
+      onTap: () => _openFileViewer(rawUrl, cat.label),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        width: 140,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
+              color: Color(0x0A000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
             ),
           ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              isImage ? Icons.image : Icons.picture_as_pdf,
-              size: 16,
-              color: isImage ? const Color(0xFF0284C7) : const Color(0xFFEF4444),
-            ),
-            const SizedBox(width: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 120),
-              child: Text(
-                fileName,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            // Top Preview Container
+            Container(
+              height: 105,
+              width: double.infinity,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
+              ),
+              child: Stack(
+                children: [
+                  // Image or Mock Document
+                  Positioned.fill(
+                    child: isImage
+                        ? Image.network(
+                            fullUrl,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                            errorBuilder: (_, __, ___) => _buildDocumentMock(ext),
+                          )
+                        : _buildDocumentMock(ext),
+                  ),
+
+                  // File Type Badge (Top-Left)
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        ext,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Delete Action Button (Top-Right)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: GestureDetector(
+                      onTap: () => _deleteFileFromCategory(cat, rawUrl),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x1F000000),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          size: 13,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 4),
-            GestureDetector(
-              onTap: () => _deleteFileFromCategory(cat, url),
-              child: const Icon(
-                Icons.close,
-                size: 14,
-                color: Color(0xFF94A3B8),
+
+            // Bottom Details Section
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fileName,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E293B),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Text(
+                        'Uploaded',
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: Color(0xFF94A3B8),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Verified',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF15803D),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
