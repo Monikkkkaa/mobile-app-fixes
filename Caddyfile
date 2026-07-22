@@ -16,11 +16,11 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 	}
 
-	# Long-lived cache for Flutter's content-hashed build artifacts
-	@static path *.js *.css *.wasm *.png *.jpg *.jpeg *.gif *.svg *.ico *.ttf *.woff *.woff2
+	# Long-lived cache for Flutter's content-hashed build assets
+	@static path *.css *.wasm *.png *.jpg *.jpeg *.gif *.svg *.ico *.ttf *.woff *.woff2
 	header @static Cache-Control "public, max-age=31536000, immutable"
 
-	# No caching for the HTML entry point
-	@html path *.html
-	header @html Cache-Control "no-store"
+	# No caching for HTML entry point and Flutter JS bundles
+	@nocache path *.html *.js
+	header @nocache Cache-Control "no-cache, no-store, must-revalidate"
 }
