@@ -482,11 +482,7 @@ class _DoctorCard extends StatelessWidget {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => DoctorAppointmentRequestScreen(
-                          doctorId: doctor.doctorUserId ?? '',
-                          doctorName: doctor.name,
-                          initialSpecialty: doctor.specialty,
-                        ),
+                        builder: (_) => const DoctorAppointmentRequestScreen(),
                       ),
                     );
                   },
