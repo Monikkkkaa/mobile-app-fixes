@@ -16,6 +16,7 @@ import 'medical_records_vault_screen.dart';
 import 'medications_screen.dart';
 import 'notification_screen.dart';
 import 'profile_screen.dart';
+import 'wearables_screen.dart';
 
 const _brand = Color(0xFF5B2EC6);
 const _ink = Color(0xFF11111A);
@@ -236,6 +237,24 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
+  void _showTaskCheckIn(BuildContext context, Map<String, dynamic> task) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => ActionCheckInSheet(
+        action: task,
+        onLogged: () {
+          _loadMenuData();
+        },
+      ),
+    );
+  }
+
   void _onNavTap(BuildContext context, int index) {
     if (index == appNavHome) {
       _open(context, const DashboardScreen(), replace: true);
@@ -280,11 +299,23 @@ class _MenuScreenState extends State<MenuScreen> {
                   _PrioritiesCard(
                     readings: _latestVitals,
                     careActions: _careActions,
+                    onPlanTap: () => _open(context, const CarePlanScreen(initialTab: 0)),
+                    onActivityTap: () => _open(context, const WearablesScreen()),
+                    onCareTasksTap: () => _open(context, const CarePlanScreen(initialTab: 0)),
+                    onMedicationTap: () => _open(context, const MedicationsScreen()),
+                    onTaskTap: (task) => _showTaskCheckIn(context, task),
                   ),
                   const SizedBox(height: 12),
-                  _GoalsCard(carePlans: _carePlans),
+                  _GoalsCard(
+                    carePlans: _carePlans,
+                    onViewTap: () => _open(context, const CarePlanScreen(initialTab: 1)),
+                  ),
                   const SizedBox(height: 12),
-                  _MedicationCard(careActions: _careActions),
+                  _MedicationCard(
+                    careActions: _careActions,
+                    onAllTap: () => _open(context, const MedicationsScreen()),
+                    onMedicationRowTap: (med) => _open(context, const MedicationsScreen()),
+                  ),
                   const SizedBox(height: 24),
                   const _SectionLabel('Everything else'),
                   const SizedBox(height: 10),
@@ -990,10 +1021,20 @@ class _CustomizeCard extends StatelessWidget {
 class _PrioritiesCard extends StatelessWidget {
   final List<Map<String, dynamic>> readings;
   final List<Map<String, dynamic>> careActions;
+  final VoidCallback onPlanTap;
+  final VoidCallback onActivityTap;
+  final VoidCallback onCareTasksTap;
+  final VoidCallback onMedicationTap;
+  final ValueChanged<Map<String, dynamic>> onTaskTap;
 
   const _PrioritiesCard({
     required this.readings,
     required this.careActions,
+    required this.onPlanTap,
+    required this.onActivityTap,
+    required this.onCareTasksTap,
+    required this.onMedicationTap,
+    required this.onTaskTap,
   });
 
   @override
@@ -1015,59 +1056,82 @@ class _PrioritiesCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(
         children: [
-          Row(
-            children: [
-              const _SoftIcon(
-                icon: Icons.track_changes,
-                iconColor: _brand,
-                iconBg: Color(0xFFF0EAFB),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  "Today's priorities",
+          GestureDetector(
+            onTap: onPlanTap,
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              children: [
+                const _SoftIcon(
+                  icon: Icons.track_changes,
+                  iconColor: _brand,
+                  iconBg: Color(0xFFF0EAFB),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    "Today's priorities",
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                _ProgressRing(value: actionProgress, text: percent),
+                const SizedBox(width: 8),
+                const Text(
+                  'Plan',
                   style: TextStyle(
-                    color: _ink,
-                    fontSize: 16,
+                    color: _brand,
+                    fontSize: 13,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-              ),
-              _ProgressRing(text: percent),
-              const SizedBox(width: 8),
-              const Text(
-                'Plan',
-                style: TextStyle(
-                  color: _brand,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 14),
-          _ProgressLine(
-            label: 'Activity',
-            value: stepsValue,
-            progress: stepsProgress,
-            color: const Color(0xFF20965F),
+          GestureDetector(
+            onTap: onActivityTap,
+            behavior: HitTestBehavior.opaque,
+            child: _ProgressLine(
+              label: 'Activity',
+              value: stepsValue,
+              progress: stepsProgress,
+              color: const Color(0xFF20965F),
+            ),
           ),
           if (tasks.isNotEmpty) ...[
             const SizedBox(height: 10),
-            _ProgressLine(
-              label: 'Care tasks',
-              value: _careActionProgressText(tasks, fallback: ''),
-              progress: tasks.where(_isCompletedAction).length / tasks.length,
-              color: const Color(0xFF2E73E6),
+            GestureDetector(
+              onTap: onCareTasksTap,
+              behavior: HitTestBehavior.opaque,
+              child: _ProgressLine(
+                label: 'Care tasks',
+                value: _careActionProgressText(tasks, fallback: ''),
+                progress: tasks.where(_isCompletedAction).length / tasks.length,
+                color: const Color(0xFF2E73E6),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Column(
+              children: tasks.map((task) => _PriorityTaskRow(
+                task: task,
+                onTap: () => onTaskTap(task),
+              )).toList(),
             ),
           ],
           if (meds.isNotEmpty) ...[
             const SizedBox(height: 10),
-            _ProgressLine(
-              label: 'Medication',
-              value: _careActionProgressText(meds, fallback: ''),
-              progress: meds.where(_isCompletedAction).length / meds.length,
-              color: _brand,
+            GestureDetector(
+              onTap: onMedicationTap,
+              behavior: HitTestBehavior.opaque,
+              child: _ProgressLine(
+                label: 'Medication',
+                value: _careActionProgressText(meds, fallback: ''),
+                progress: meds.where(_isCompletedAction).length / meds.length,
+                color: _brand,
+              ),
             ),
           ],
         ],
@@ -1076,10 +1140,95 @@ class _PrioritiesCard extends StatelessWidget {
   }
 }
 
+class _PriorityTaskRow extends StatelessWidget {
+  final Map<String, dynamic> task;
+  final VoidCallback onTap;
+
+  const _PriorityTaskRow({
+    required this.task,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _string(task['log_status']).toLowerCase();
+    final isDone = status == 'completed' || status == 'done' || status == 'taken';
+    final isSkipped = status == 'skipped';
+    final isMissed = status == 'missed';
+
+    final Color color = _domainColor(_string(task['domain']).toLowerCase());
+    final IconData icon = _actionTypeIcon(_string(task['action_type']));
+
+    Widget trailing;
+    if (isDone) {
+      trailing = const Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 20);
+    } else if (isSkipped) {
+      trailing = const Icon(Icons.skip_next, color: Color(0xFFD97706), size: 20);
+    } else if (isMissed) {
+      trailing = const Icon(Icons.cancel, color: Color(0xFFDC2626), size: 20);
+    } else {
+      trailing = const Icon(Icons.radio_button_unchecked, color: Color(0xFFC4C0D0), size: 20);
+    }
+
+    return GestureDetector(
+      onTap: (isDone || isSkipped || isMissed) ? null : onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 16),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _careActionTitle(task, fallback: 'Care task'),
+                    style: TextStyle(
+                      color: (isDone || isSkipped) ? const Color(0xFF9CA3AF) : _ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      decoration: (isDone || isSkipped) ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _actionSubtitle(task),
+                    style: const TextStyle(
+                      color: _muted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _GoalsCard extends StatelessWidget {
   final List<Map<String, dynamic>> carePlans;
+  final VoidCallback onViewTap;
 
-  const _GoalsCard({required this.carePlans});
+  const _GoalsCard({
+    required this.carePlans,
+    required this.onViewTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1106,7 +1255,7 @@ class _GoalsCard extends StatelessWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: () {},
+                  onPressed: onViewTap,
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
@@ -1123,59 +1272,63 @@ class _GoalsCard extends StatelessWidget {
       );
     }
 
-    return _Panel(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const _SoftIcon(
-                icon: Icons.flag_outlined,
-                iconColor: Color(0xFFAF7418),
-                iconBg: Color(0xFFF7F0E7),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Long-term goals',
-                  style: TextStyle(
-                    color: _ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
+    return GestureDetector(
+      onTap: onViewTap,
+      behavior: HitTestBehavior.opaque,
+      child: _Panel(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const _SoftIcon(
+                  icon: Icons.flag_outlined,
+                  iconColor: Color(0xFFAF7418),
+                  iconBg: Color(0xFFF7F0E7),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Long-term goals',
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
-              ),
-              TextButton(
-                onPressed: () {},
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: _brand,
+                TextButton(
+                  onPressed: onViewTap,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: _brand,
+                  ),
+                  child: const Text(
+                    'View',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+                  ),
                 ),
-                child: const Text(
-                  'View',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
-                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _ProgressLine(
+              label: _carePlanTitle(primary, fallback: ''),
+              value: _carePlanSummary(primary, fallback: ''),
+              progress: _carePlanProgress(primary, fallback: 0.0),
+              color: const Color(0xFFC93636),
+            ),
+            if (secondary != null) ...[
+              const SizedBox(height: 11),
+              _ProgressLine(
+                label: _carePlanTitle(secondary, fallback: ''),
+                value: _carePlanSummary(secondary, fallback: ''),
+                progress: _carePlanProgress(secondary, fallback: 0.0),
+                color: const Color(0xFFA56610),
               ),
             ],
-          ),
-          const SizedBox(height: 14),
-          _ProgressLine(
-            label: _carePlanTitle(primary, fallback: ''),
-            value: _carePlanSummary(primary, fallback: ''),
-            progress: _carePlanProgress(primary, fallback: 0.0),
-            color: const Color(0xFFC93636),
-          ),
-          if (secondary != null) ...[
-            const SizedBox(height: 11),
-            _ProgressLine(
-              label: _carePlanTitle(secondary, fallback: ''),
-              value: _carePlanSummary(secondary, fallback: ''),
-              progress: _carePlanProgress(secondary, fallback: 0.0),
-              color: const Color(0xFFA56610),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1183,8 +1336,14 @@ class _GoalsCard extends StatelessWidget {
 
 class _MedicationCard extends StatelessWidget {
   final List<Map<String, dynamic>> careActions;
+  final VoidCallback onAllTap;
+  final ValueChanged<Map<String, dynamic>> onMedicationRowTap;
 
-  const _MedicationCard({required this.careActions});
+  const _MedicationCard({
+    required this.careActions,
+    required this.onAllTap,
+    required this.onMedicationRowTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1212,7 +1371,15 @@ class _MedicationCard extends StatelessWidget {
                     style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900),
                   ),
                 ),
-                const Text('All', style: TextStyle(color: _brand, fontSize: 12, fontWeight: FontWeight.w900)),
+                TextButton(
+                  onPressed: onAllTap,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: _brand,
+                  ),
+                  child: const Text('All', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -1222,81 +1389,96 @@ class _MedicationCard extends StatelessWidget {
       );
     }
 
-    return _Panel(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const _SoftIcon(
-                icon: Icons.attach_file,
-                iconColor: Color(0xFF2F73E7),
-                iconBg: Color(0xFFEAF1FF),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Medications',
-                  style: TextStyle(
-                    color: _ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
+    return GestureDetector(
+      onTap: onAllTap,
+      behavior: HitTestBehavior.opaque,
+      child: _Panel(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const _SoftIcon(
+                  icon: Icons.attach_file,
+                  iconColor: Color(0xFF2F73E7),
+                  iconBg: Color(0xFFEAF1FF),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Medications',
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1D9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  due == 0 ? '0 due' : '$due due',
-                  style: const TextStyle(
-                    color: Color(0xFFB26D10),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF1D9),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    due == 0 ? '0 due' : '$due due',
+                    style: const TextStyle(
+                      color: Color(0xFFB26D10),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 12),
+                GestureDetector(
+                  onTap: onAllTap,
+                  child: const Text(
+                    'All',
+                    style: TextStyle(
+                      color: _brand,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 17),
+            GestureDetector(
+              onTap: () => onMedicationRowTap(first),
+              behavior: HitTestBehavior.opaque,
+              child: _MedicationRow(
+                dotColor: _isCompletedAction(first)
+                    ? const Color(0xFFD4D0DB)
+                    : const Color(0xFFC17A12),
+                title: _careActionTitle(first, fallback: ''),
+                subtitle: _careActionSubtitle(first, fallback: ''),
+                time: _careActionTime(first, fallback: ''),
+                timeColor: _isCompletedAction(first)
+                    ? _muted
+                    : const Color(0xFFC17A12),
               ),
-              const SizedBox(width: 12),
-              const Text(
-                'All',
-                style: TextStyle(
-                  color: _brand,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
+            ),
+            if (second != null) ...[
+              const Divider(height: 22, color: _line),
+              GestureDetector(
+                onTap: () => onMedicationRowTap(second),
+                behavior: HitTestBehavior.opaque,
+                child: _MedicationRow(
+                  dotColor: _isCompletedAction(second)
+                      ? const Color(0xFFD4D0DB)
+                      : const Color(0xFFC17A12),
+                  title: _careActionTitle(second, fallback: ''),
+                  subtitle: _careActionSubtitle(second, fallback: ''),
+                  time: _careActionTime(second, fallback: ''),
+                  timeColor: _isCompletedAction(second)
+                      ? _muted
+                      : const Color(0xFFC17A12),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 17),
-          _MedicationRow(
-            dotColor: _isCompletedAction(first)
-                ? const Color(0xFFD4D0DB)
-                : const Color(0xFFC17A12),
-            title: _careActionTitle(first, fallback: ''),
-            subtitle: _careActionSubtitle(first, fallback: ''),
-            time: _careActionTime(first, fallback: ''),
-            timeColor: _isCompletedAction(first)
-                ? _muted
-                : const Color(0xFFC17A12),
-          ),
-          if (second != null) ...[
-            const Divider(height: 22, color: _line),
-            _MedicationRow(
-              dotColor: _isCompletedAction(second)
-                  ? const Color(0xFFD4D0DB)
-                  : const Color(0xFFC17A12),
-              title: _careActionTitle(second, fallback: ''),
-              subtitle: _careActionSubtitle(second, fallback: ''),
-              time: _careActionTime(second, fallback: ''),
-              timeColor: _isCompletedAction(second)
-                  ? _muted
-                  : const Color(0xFFC17A12),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1601,9 +1783,10 @@ class _ProgressLine extends StatelessWidget {
 }
 
 class _ProgressRing extends StatelessWidget {
+  final double value;
   final String text;
 
-  const _ProgressRing({required this.text});
+  const _ProgressRing({required this.value, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -1614,7 +1797,7 @@ class _ProgressRing extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           CircularProgressIndicator(
-            value: .62,
+            value: value,
             strokeWidth: 5,
             backgroundColor: const Color(0xFFECE8F4),
             valueColor: const AlwaysStoppedAnimation<Color>(_brand),
@@ -1925,16 +2108,40 @@ double _carePlanProgress(
     plan['completion_percentage'],
   ]);
   final value = num.tryParse(raw);
-  if (value == null) return fallback;
-  return (value > 1 ? value / 100 : value).clamp(0, 1).toDouble();
+  if (value != null) {
+    return (value > 1 ? value / 100 : value).clamp(0, 1).toDouble();
+  }
+
+  // Fallback: calculate from nested goals if present
+  final goals = plan['goals'];
+  if (goals is List && goals.isNotEmpty) {
+    final completed = goals.where((g) {
+      final status = _string(g['status']).toLowerCase();
+      return status == 'completed' || status == 'done';
+    }).length;
+    return completed / goals.length;
+  }
+
+  return fallback;
 }
 
 bool _isCompletedAction(Map<String, dynamic> action) {
   final status = _string(action['status']).toLowerCase();
-  return status == 'completed' || status == 'done' || status == 'taken';
+  final logStatus = _string(action['log_status']).toLowerCase();
+  return status == 'completed' ||
+      status == 'done' ||
+      status == 'taken' ||
+      logStatus == 'completed' ||
+      logStatus == 'done' ||
+      logStatus == 'taken';
 }
 
 bool _looksLikeMedicationAction(Map<String, dynamic> action) {
+  final domain = _string(action['domain']).toLowerCase();
+  final actionType = _string(action['action_type']).toLowerCase();
+  if (domain == 'medication' || actionType == 'medication_checkin') {
+    return true;
+  }
   final text = [
     action['title'],
     action['name'],
@@ -2033,4 +2240,55 @@ String _titleCase(String value) {
       .where((part) => part.isNotEmpty)
       .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
       .join(' ');
+}
+
+String _actionSubtitle(Map<String, dynamic> action) {
+  final parts = <String>[];
+  final schedule = action['schedule_type']?.toString();
+  if (schedule != null && schedule != 'none') parts.add(schedule);
+  final time = action['scheduled_time']?.toString();
+  if (time != null) parts.add('at $time');
+  final target = action['target_value'];
+  final unit = action['target_unit']?.toString();
+  if (target != null) parts.add('$target ${unit ?? ''}');
+  return parts.join(' · ');
+}
+
+IconData _actionTypeIcon(String? type) {
+  switch (type) {
+    case 'medication_checkin': return Icons.medication_outlined;
+    case 'habit_checkin': return Icons.check_circle_outline;
+    case 'metric_goal': return Icons.show_chart;
+    case 'lab_upload': return Icons.upload_file_outlined;
+    case 'lab_test': return Icons.biotech_outlined;
+    case 'exercise_session':
+    case 'exercise_target': return Icons.fitness_center_outlined;
+    case 'nutrition_target': return Icons.restaurant_outlined;
+    case 'hydration_checkin': return Icons.water_drop_outlined;
+    case 'supplement_checkin': return Icons.medication_liquid_outlined;
+    case 'appointment_booking':
+    case 'consultation': return Icons.calendar_month_outlined;
+    case 'education': return Icons.menu_book_outlined;
+    default: return Icons.task_alt_outlined;
+  }
+}
+
+Color _domainColor(String domain) {
+  switch (domain) {
+    case 'activity': return const Color(0xFF059669);
+    case 'nutrition': return const Color(0xFFD97706);
+    case 'medication': return const Color(0xFF7C3AED);
+    case 'sleep': return const Color(0xFF2563EB);
+    case 'mental_health': return const Color(0xFFDB2777);
+    case 'vitals': return const Color(0xFFDC2626);
+    case 'labs': return const Color(0xFF0891B2);
+    case 'weight': return const Color(0xFF65A30D);
+    case 'hydration': return const Color(0xFF0284C7);
+    case 'cardiovascular': return const Color(0xFFE11D48);
+    case 'metabolic': return const Color(0xFF7C3AED);
+    case 'strength': return const Color(0xFFEA580C);
+    case 'longevity': return const Color(0xFFB8860B);
+    case 'preventive': return const Color(0xFF059669);
+    default: return const Color(0xFF5B2EC6);
+  }
 }

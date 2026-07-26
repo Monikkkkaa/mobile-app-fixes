@@ -18,14 +18,15 @@ const _bg = Color(0xFFF5F4FA);
 // Root screen
 // ─────────────────────────────────────────────
 class CarePlanScreen extends StatefulWidget {
-  const CarePlanScreen({super.key});
+  final int initialTab;
+  const CarePlanScreen({super.key, this.initialTab = 0});
 
   @override
   State<CarePlanScreen> createState() => _CarePlanScreenState();
 }
 
 class _CarePlanScreenState extends State<CarePlanScreen> {
-  int _tab = 0;
+  late int _tab;
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _plans = [];
@@ -35,6 +36,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
   @override
   void initState() {
     super.initState();
+    _tab = widget.initialTab;
     _load();
   }
 
@@ -69,7 +71,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => _ActionCheckInSheet(
+      builder: (_) => ActionCheckInSheet(
         action: action,
         onLogged: () async {
           await _load();
@@ -666,16 +668,16 @@ class _ObservationRow extends StatelessWidget {
 // ─────────────────────────────────────────────
 // ACTION CHECK-IN SHEET
 // ─────────────────────────────────────────────
-class _ActionCheckInSheet extends StatefulWidget {
+class ActionCheckInSheet extends StatefulWidget {
   final Map<String, dynamic> action;
   final VoidCallback onLogged;
-  const _ActionCheckInSheet({required this.action, required this.onLogged});
+  const ActionCheckInSheet({required this.action, required this.onLogged});
 
   @override
-  State<_ActionCheckInSheet> createState() => _ActionCheckInSheetState();
+  State<ActionCheckInSheet> createState() => ActionCheckInSheetState();
 }
 
-class _ActionCheckInSheetState extends State<_ActionCheckInSheet> {
+class ActionCheckInSheetState extends State<ActionCheckInSheet> {
   bool _loading = false;
   bool _showSkip = false;
   final _valueCtrl = TextEditingController();
