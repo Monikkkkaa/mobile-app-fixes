@@ -7,7 +7,7 @@ import 'doctors_screen.dart';
 import 'menu_screen.dart';
 import 'service_detail_screen.dart';
 import 'service_requests_screen.dart';
-import 'wearable_screen.dart';
+import 'wearables_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _bg = Color(0xFFFAF9FE);
@@ -86,7 +86,7 @@ class _AppsScreenState extends State<AppsScreen> {
     if (service.title == 'Wearables') {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const WearableScreen()),
+        MaterialPageRoute(builder: (_) => const WearablesScreen()),
       );
       return;
     }

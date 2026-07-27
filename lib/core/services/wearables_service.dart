@@ -11,6 +11,40 @@ import 'auth_service.dart';
 const wearablesPeriodicTaskName = 'wearables.periodic.sync';
 const wearablesPeriodicTaskId = 'wearables_periodic_sync';
 
+/// Outcome of a connect attempt. Callers need the reason, not just a bool:
+/// a missing Health Connect install is recoverable via [WearablesService
+/// .openHealthConnectInstall], a denied permission is not.
+enum WearableConnectResult {
+  connected,
+  permissionDenied,
+  healthConnectMissing,
+  healthConnectUpdateRequired,
+  unsupportedPlatform;
+
+  bool get isConnected => this == WearableConnectResult.connected;
+
+  /// True when sending the user to the Health Connect store listing can
+  /// resolve the failure.
+  bool get needsHealthConnectInstall =>
+      this == WearableConnectResult.healthConnectMissing ||
+      this == WearableConnectResult.healthConnectUpdateRequired;
+
+  String get message {
+    switch (this) {
+      case WearableConnectResult.connected:
+        return '';
+      case WearableConnectResult.permissionDenied:
+        return 'Health permission was not granted. You can try again from Health snapshot.';
+      case WearableConnectResult.healthConnectMissing:
+        return 'Health Connect is not installed on this device. Install it to sync vitals.';
+      case WearableConnectResult.healthConnectUpdateRequired:
+        return 'Health Connect needs to be updated before vitals can sync.';
+      case WearableConnectResult.unsupportedPlatform:
+        return 'Vitals sync is only available on Android and iOS.';
+    }
+  }
+}
+
 class WearablesService {
   WearablesService._();
   static final instance = WearablesService._();
@@ -80,51 +114,102 @@ class WearablesService {
     return hasPermissions;
   }
 
-  Future<bool> hasHealthPermissions() async {
-    if (!isSupportedPlatform) return false;
-    await _health.configure();
-    if (Platform.isIOS) {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool(_enabledKey) ?? false;
+  /// Availability of Google Health Connect on this device.
+  ///
+  /// Reports [HealthConnectSdkStatus.sdkAvailable] off Android so callers can
+  /// treat "available" as the default and only branch on Android.
+  Future<HealthConnectSdkStatus> healthConnectStatus() async {
+    if (!isSupportedPlatform || !Platform.isAndroid) {
+      return HealthConnectSdkStatus.sdkAvailable;
     }
-    final types = _availableTypes();
-    return (await _readableTypes(types)).isNotEmpty;
+    try {
+      return await _health.getHealthConnectSdkStatus() ??
+          HealthConnectSdkStatus.sdkUnavailable;
+    } catch (e) {
+      debugPrint('Health Connect status check failed: $e');
+      return HealthConnectSdkStatus.sdkUnavailable;
+    }
   }
 
-  Future<bool> requestPermissionsAndInitialSync() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_permissionAskedKey, true);
+  Future<bool> isHealthConnectReady() async =>
+      await healthConnectStatus() == HealthConnectSdkStatus.sdkAvailable;
 
-    if (!isSupportedPlatform) {
-      await prefs.setBool(_enabledKey, false);
+  /// Opens the store listing for Health Connect. No-op off Android.
+  Future<void> openHealthConnectInstall() => _health.installHealthConnect();
+
+  Future<bool> hasHealthPermissions() async {
+    if (!isSupportedPlatform) return false;
+    try {
+      if (Platform.isIOS) {
+        final prefs = await SharedPreferences.getInstance();
+        return prefs.getBool(_enabledKey) ?? false;
+      }
+      // Every getter on the plugin throws UnsupportedError when Health Connect
+      // is missing, so check before touching it.
+      if (!await isHealthConnectReady()) return false;
+      await _health.configure();
+      final types = _availableTypes();
+      return (await _readableTypes(types)).isNotEmpty;
+    } catch (e) {
+      debugPrint('Health permission check failed: $e');
       return false;
     }
+  }
 
-    await _health.configure();
-    final types = _availableTypes();
-    final requested = await _health.requestAuthorization(
-      types,
-      permissions: _readPermissionsFor(types),
-    );
-    if (!requested) {
-      if (!Platform.isAndroid || (await _readableTypes(types)).isEmpty) {
-        await prefs.setBool(_enabledKey, false);
-        return false;
-      }
+  Future<WearableConnectResult> requestPermissionsAndInitialSync() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    // Checked before recording the prompt as shown, so an unsupported platform
+    // does not permanently suppress the prompt for this preference store.
+    if (!isSupportedPlatform) {
+      await prefs.setBool(_enabledKey, false);
+      return WearableConnectResult.unsupportedPlatform;
     }
 
-    if (Platform.isAndroid) {
-      final backgroundAvailable = await _health
-          .isHealthDataInBackgroundAvailable();
-      if (backgroundAvailable) {
-        await _health.requestHealthDataInBackgroundAuthorization();
-      }
+    await prefs.setBool(_permissionAskedKey, true);
+
+    final status = await healthConnectStatus();
+    if (status != HealthConnectSdkStatus.sdkAvailable) {
+      await prefs.setBool(_enabledKey, false);
+      return status ==
+              HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired
+          ? WearableConnectResult.healthConnectUpdateRequired
+          : WearableConnectResult.healthConnectMissing;
     }
 
-    await prefs.setBool(_enabledKey, true);
-    await syncBackfill();
-    await registerPeriodicSync();
-    return true;
+    try {
+      await _health.configure();
+      final types = _availableTypes();
+      final requested = await _health.requestAuthorization(
+        types,
+        permissions: _readPermissionsFor(types),
+      );
+      if (!requested) {
+        // Health Connect can report an overall failure while still granting a
+        // subset, so a partial grant still counts as connected on Android.
+        if (!Platform.isAndroid || (await _readableTypes(types)).isEmpty) {
+          await prefs.setBool(_enabledKey, false);
+          return WearableConnectResult.permissionDenied;
+        }
+      }
+
+      if (Platform.isAndroid) {
+        final backgroundAvailable = await _health
+            .isHealthDataInBackgroundAvailable();
+        if (backgroundAvailable) {
+          await _health.requestHealthDataInBackgroundAuthorization();
+        }
+      }
+
+      await prefs.setBool(_enabledKey, true);
+      await syncBackfill();
+      await registerPeriodicSync();
+      return WearableConnectResult.connected;
+    } catch (e) {
+      debugPrint('Wearables connect failed: $e');
+      await prefs.setBool(_enabledKey, false);
+      return WearableConnectResult.permissionDenied;
+    }
   }
 
   Future<List<Map<String, dynamic>>> latestReadings() async {
@@ -208,6 +293,10 @@ class WearablesService {
     final token = await AuthService.instance.ensureAccessToken();
     if (token == null || token.isEmpty) return 0;
     if (!isSupportedPlatform) return 0;
+    if (!await isHealthConnectReady()) {
+      debugPrint('Wearables sync skipped: Health Connect unavailable');
+      return 0;
+    }
 
     await _health.configure();
     final types = _availableTypes();
@@ -270,13 +359,17 @@ class WearablesService {
   Future<List<HealthDataType>> _readableTypes(List<HealthDataType> types) async {
     final readable = <HealthDataType>[];
     for (final type in types) {
-      final hasPermission =
-          await _health.hasPermissions(
-            [type],
-            permissions: const [HealthDataAccess.READ],
-          ) ??
-          false;
-      if (hasPermission) readable.add(type);
+      try {
+        final hasPermission =
+            await _health.hasPermissions(
+              [type],
+              permissions: const [HealthDataAccess.READ],
+            ) ??
+            false;
+        if (hasPermission) readable.add(type);
+      } catch (e) {
+        debugPrint('Permission check failed for ${type.name}: $e');
+      }
     }
     return readable;
   }
@@ -288,9 +381,15 @@ class WearablesService {
   ) async {
     final points = <HealthDataPoint>[];
     for (final type in types) {
+      final mapping = _metricFor(type);
+      if (mapping == null) continue;
       try {
         final typePoints = await _health.getHealthDataFromTypes(
           types: [type],
+          // Request the unit explicitly. Without this the plugin falls back to
+          // its own `dataTypeToUnit` table and the unit we report to the
+          // backend becomes a guess about a third-party constant.
+          preferredUnits: {type: mapping.healthUnit},
           startTime: from.toLocal(),
           endTime: to.toLocal(),
         );
@@ -313,11 +412,16 @@ class WearablesService {
     final value = point.value;
     if (value is! NumericHealthValue) return null;
     return {
+      // Stable per-sample id from the platform. Lets the backend dedupe
+      // exactly, which matters because [_deltaOverlap] deliberately re-sends.
+      'uuid': point.uuid,
       'source': point.sourcePlatform == HealthPlatformType.appleHealth
           ? 'apple_health'
           : 'health_connect',
       'metric': mapping.metric,
       'value': value.numericValue,
+      // Guaranteed, not assumed: the same mapping supplies the `preferredUnits`
+      // the platform converted to before returning this point.
       'unit': mapping.unit,
       'recorded_at': point.dateTo.toUtc().toIso8601String(),
     };
@@ -326,23 +430,51 @@ class WearablesService {
   _MetricMapping? _metricFor(HealthDataType type) {
     switch (type) {
       case HealthDataType.HEART_RATE:
-        return const _MetricMapping('heart_rate', 'bpm');
+        return const _MetricMapping(
+          'heart_rate',
+          'bpm',
+          HealthDataUnit.BEATS_PER_MINUTE,
+        );
       case HealthDataType.BLOOD_OXYGEN:
-        return const _MetricMapping('spo2', 'percent');
+        return const _MetricMapping(
+          'spo2',
+          'percent',
+          HealthDataUnit.PERCENT,
+        );
       case HealthDataType.BLOOD_PRESSURE_SYSTOLIC:
-        return const _MetricMapping('blood_pressure_systolic', 'mmhg');
+        return const _MetricMapping(
+          'blood_pressure_systolic',
+          'mmhg',
+          HealthDataUnit.MILLIMETER_OF_MERCURY,
+        );
       case HealthDataType.BLOOD_PRESSURE_DIASTOLIC:
-        return const _MetricMapping('blood_pressure_diastolic', 'mmhg');
+        return const _MetricMapping(
+          'blood_pressure_diastolic',
+          'mmhg',
+          HealthDataUnit.MILLIMETER_OF_MERCURY,
+        );
       case HealthDataType.BODY_TEMPERATURE:
-        return const _MetricMapping('body_temperature', 'celsius');
+        return const _MetricMapping(
+          'body_temperature',
+          'celsius',
+          HealthDataUnit.DEGREE_CELSIUS,
+        );
       case HealthDataType.STEPS:
-        return const _MetricMapping('steps', 'count');
+        return const _MetricMapping('steps', 'count', HealthDataUnit.COUNT);
       case HealthDataType.SLEEP_ASLEEP:
-        return const _MetricMapping('sleep', 'minutes');
+        return const _MetricMapping('sleep', 'minutes', HealthDataUnit.MINUTE);
       case HealthDataType.RESPIRATORY_RATE:
-        return const _MetricMapping('respiratory_rate', 'breaths/min');
+        return const _MetricMapping(
+          'respiratory_rate',
+          'breaths/min',
+          HealthDataUnit.RESPIRATIONS_PER_MINUTE,
+        );
       case HealthDataType.BLOOD_GLUCOSE:
-        return const _MetricMapping('glucose', 'mg/dl');
+        return const _MetricMapping(
+          'glucose',
+          'mg/dl',
+          HealthDataUnit.MILLIGRAM_PER_DECILITER,
+        );
       default:
         return null;
     }
@@ -350,9 +482,24 @@ class WearablesService {
 }
 
 class _MetricMapping {
-  const _MetricMapping(this.metric, this.unit);
+  const _MetricMapping(this.metric, this.unit, this.healthUnit);
+
+  /// Backend metric name.
   final String metric;
+
+  /// Unit string sent to the backend. Must describe the same unit as
+  /// [healthUnit] — that pairing is what makes `value` interpretable.
   final String unit;
+
+  /// The unit the platform is explicitly asked to return, passed as
+  /// `preferredUnits` on every read.
+  ///
+  /// HealthKit and Health Connect store typed quantities, not number+label
+  /// pairs, so they convert to whatever unit the caller requests. Pinning the
+  /// request here means the unit is decided by this file rather than by
+  /// `dataTypeToUnit`, a constant inside the pinned `health` package — a
+  /// dependency bump can no longer silently change what [unit] describes.
+  final HealthDataUnit healthUnit;
 }
 
 @pragma('vm:entry-point')
