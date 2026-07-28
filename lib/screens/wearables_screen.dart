@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/models/care_manager.dart';
 import '../core/network/api_client.dart';
+import '../core/services/auth_service.dart';
 import '../core/services/wearables_service.dart';
 import 'app_bottom_nav.dart';
 import 'apps_screen.dart';
@@ -37,12 +39,14 @@ class _WearablesScreenState extends State<WearablesScreen>
   String? _error;
   List<Map<String, dynamic>> _latest = const [];
   List<Map<String, dynamic>> _heartHistory = const [];
+  String _careManagerFirstName = '';
   Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadCareManager();
     _load(syncHealth: true);
     _refreshTimer = Timer.periodic(
       const Duration(minutes: 1),
@@ -84,6 +88,21 @@ class _WearablesScreenState extends State<WearablesScreen>
     }
   }
 
+  /// Fetched once on open, not on every refresh — the care manager rarely
+  /// changes and the profile endpoint is uncached.
+  Future<void> _loadCareManager() async {
+    try {
+      final profile = await AuthService.instance.getProfile();
+      if (!mounted) return;
+      final manager = CareManager.fromProfile(
+        Map<String, dynamic>.from(profile),
+      );
+      setState(() => _careManagerFirstName = manager.firstName);
+    } catch (e) {
+      debugPrint('Care manager load failed: $e');
+    }
+  }
+
   Future<void> _loadServerVitals(bool connected) async {
     final latest = await WearablesService.instance.latestReadings();
     final latestSpo2 = await WearablesService.instance.latestReadingForMetric(
@@ -109,14 +128,33 @@ class _WearablesScreenState extends State<WearablesScreen>
       _error = null;
     });
     try {
-      final granted = await WearablesService.instance
+      final result = await WearablesService.instance
           .requestPermissionsAndInitialSync();
-      await _load(syncHealth: granted);
+      // _load() clears _error, so surface the failure after it settles.
+      await _load(syncHealth: result.isConnected);
+      if (!mounted || result.isConnected) return;
+      setState(() => _error = result.message);
+      if (result.needsHealthConnectInstall) {
+        _promptHealthConnectInstall();
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
+  }
+
+  void _promptHealthConnectInstall() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Health Connect is required to sync vitals.'),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: 'Install',
+          onPressed: WearablesService.instance.openHealthConnectInstall,
+        ),
+      ),
+    );
   }
 
   Future<void> _syncNow() async {
@@ -125,14 +163,16 @@ class _WearablesScreenState extends State<WearablesScreen>
 
   Future<void> _refreshFromHealth({required bool showSpinner}) async {
     if (_syncing) return;
-    final connected = await WearablesService.instance.isConnected();
-    if (!mounted) return;
-    setState(() {
-      _connected = connected;
-      if (showSpinner) _syncing = true;
-      _error = null;
-    });
+    // Inside the try: this runs on a 1-minute timer, and an unguarded throw
+    // here (e.g. Health Connect missing) would repeat for the life of the screen.
     try {
+      final connected = await WearablesService.instance.isConnected();
+      if (!mounted) return;
+      setState(() {
+        _connected = connected;
+        if (showSpinner) _syncing = true;
+        _error = null;
+      });
       if (connected) {
         await WearablesService.instance.syncDelta();
       }
@@ -169,9 +209,12 @@ class _WearablesScreenState extends State<WearablesScreen>
   String get _subtitle {
     final reading =
         _reading('heart_rate') ?? (_latest.isNotEmpty ? _latest[0] : null);
-    final source = _sourceLabel(reading?['source']?.toString());
-    final synced = _timeAgo(reading?['recorded_at']?.toString());
-    return '$source · synced $synced';
+    if (reading == null) {
+      return _connected ? 'No readings yet' : 'Not connected';
+    }
+    final source = _sourceLabel(reading['source']?.toString());
+    final synced = _timeAgo(reading['recorded_at']?.toString());
+    return synced == null ? source : '$source · synced $synced';
   }
 
   String get _heartRateDisplay => _displayValue(_reading('heart_rate'));
@@ -230,13 +273,15 @@ class _WearablesScreenState extends State<WearablesScreen>
     return _heartPoints.any((point) => point.value >= 110);
   }
 
-  String get _alertTime {
+  /// Null when no reading crossed the threshold, so the banner can omit the
+  /// time rather than name one that never happened.
+  String? get _alertTime {
     for (final point in _heartPoints.reversed) {
       if (point.value >= 110) {
         return _formatClockTime(point.recordedAt);
       }
     }
-    return '9:15 AM';
+    return null;
   }
 
   String _displayValue(Map<String, dynamic>? reading) {
@@ -281,6 +326,7 @@ class _WearablesScreenState extends State<WearablesScreen>
                             .map((point) => point.value.round())
                             .reduce(math.max),
                         time: _alertTime,
+                        careManagerFirstName: _careManagerFirstName,
                       ),
                     const SizedBox(height: 16),
                     if (_loading)
@@ -362,15 +408,18 @@ class _WearablesScreenState extends State<WearablesScreen>
       case 'health_connect':
         return 'Health Connect';
       case 'apple_health':
-        return 'Apple Watch';
+        // Not necessarily a watch — could be the iPhone or a third-party app.
+        return 'Apple Health';
       default:
-        return 'Apple Watch';
+        return 'Wearable';
     }
   }
 
-  String _timeAgo(String? value) {
+  /// Null when there is no usable timestamp. Callers must drop the "synced …"
+  /// clause entirely rather than substitute a placeholder.
+  String? _timeAgo(String? value) {
     final recordedAt = DateTime.tryParse(value ?? '');
-    if (recordedAt == null) return '4 min ago';
+    if (recordedAt == null) return null;
     final diff = DateTime.now().toUtc().difference(recordedAt.toUtc());
     if (diff.inMinutes < 1) return 'just now';
     if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
@@ -483,13 +532,25 @@ class _InlineError extends StatelessWidget {
 }
 
 class _AlertBanner extends StatelessWidget {
-  const _AlertBanner({required this.value, required this.time});
+  const _AlertBanner({
+    required this.value,
+    required this.time,
+    required this.careManagerFirstName,
+  });
 
   final int value;
-  final String time;
+  final String? time;
+
+  /// Empty when the profile carries no care manager, in which case the alert
+  /// falls back to the generic role rather than naming someone.
+  final String careManagerFirstName;
 
   @override
   Widget build(BuildContext context) {
+    final reading = time == null ? '$value bpm' : '$value bpm at $time';
+    final notified = careManagerFirstName.isEmpty
+        ? 'Your care manager has been notified.'
+        : '$careManagerFirstName has been notified.';
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
@@ -515,7 +576,7 @@ class _AlertBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '$value bpm at $time. Amit has been notified.',
+                  '$reading. $notified',
                   style: const TextStyle(
                     color: Color(0xFF7C541A),
                     fontSize: 12,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/models/care_manager.dart';
 import '../core/services/auth_service.dart';
 import '../core/services/health_services_api.dart';
 import '../core/services/wearables_service.dart';
@@ -71,7 +72,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         '${_string(_profile['f_name'])} ${_string(_profile['l_name'])}'.trim(),
         widget.userName,
       ]);
-  _CareManagerInfo get _careManager => _CareManagerInfo.fromProfile(_profile);
+  CareManager get _careManager => CareManager.fromProfile(_profile);
   List<HealthServiceItem> get _featuredServices {
     final featured = _services.where((service) => service.featured).toList();
     return (featured.isEmpty ? _services : featured).take(4).toList();
@@ -125,19 +126,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadVitals() async {
-    final connected = await WearablesService.instance.isConnected();
-    if (connected) {
-      await WearablesService.instance.syncDelta();
+    // Called unawaited from initState, so anything thrown here would surface as
+    // an unhandled async error and leave the vitals section permanently blank.
+    try {
+      final connected = await WearablesService.instance.isConnected();
+      if (connected) {
+        await WearablesService.instance.syncDelta();
+      }
+      final latest = await WearablesService.instance.latestReadings();
+      final latestSpo2 = await WearablesService.instance.latestReadingForMetric(
+        'spo2',
+      );
+      if (!mounted) return;
+      setState(() {
+        _wearablesConnected = connected;
+        _latestVitals = _replaceMetric(latest, latestSpo2);
+      });
+    } catch (e) {
+      debugPrint('Dashboard vitals load failed: $e');
+      if (!mounted) return;
+      setState(() => _wearablesConnected = false);
     }
-    final latest = await WearablesService.instance.latestReadings();
-    final latestSpo2 = await WearablesService.instance.latestReadingForMetric(
-      'spo2',
-    );
-    if (!mounted) return;
-    setState(() {
-      _wearablesConnected = connected;
-      _latestVitals = _replaceMetric(latest, latestSpo2);
-    });
   }
 
   List<Map<String, dynamic>> _replaceMetric(
@@ -188,18 +197,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (_connectingWearables) return;
     setState(() => _connectingWearables = true);
     try {
-      final granted =
+      final result =
           await WearablesService.instance.requestPermissionsAndInitialSync();
       await _loadVitals();
-      if (!granted && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Health permission was not granted. You can try again from Health snapshot.',
-            ),
-          ),
-        );
-      }
+      if (result.isConnected || !mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          duration: const Duration(seconds: 8),
+          action: result.needsHealthConnectInstall
+              ? SnackBarAction(
+                  label: 'Install',
+                  onPressed: WearablesService.instance.openHealthConnectInstall,
+                )
+              : null,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _connectingWearables = false);
     }
@@ -422,7 +435,7 @@ class _Header extends StatelessWidget {
 }
 
 class _CareManagerStrip extends StatelessWidget {
-  final _CareManagerInfo manager;
+  final CareManager manager;
   const _CareManagerStrip({required this.manager});
 
   @override
@@ -456,7 +469,7 @@ class _CareManagerStrip extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  manager.name,
+                  manager.displayName,
                   style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
                 ),
               ],
@@ -1054,51 +1067,6 @@ class _EmptyDashboardSection extends StatelessWidget {
   }
 }
 
-class _CareManagerInfo {
-  final String name;
-  final String phone;
-
-  const _CareManagerInfo({
-    required this.name,
-    required this.phone,
-  });
-
-  factory _CareManagerInfo.fromProfile(Map<String, dynamic> profile) {
-    final manager = _firstMap([
-      profile['care_manager'],
-      profile['careManager'],
-      profile['assigned_care_manager'],
-      profile['assignedCareManager'],
-      profile['care_team'],
-    ]);
-    final firstName = _string(manager['f_name']);
-    final lastName = _string(manager['l_name']);
-    final name = _firstNonEmpty([
-      manager['name'],
-      manager['full_name'],
-      '$firstName $lastName'.trim(),
-      profile['care_manager_name'],
-      profile['careManagerName'],
-      'Care Manager',
-    ]);
-    final phone = _firstNonEmpty([
-      manager['mobile'],
-      manager['phone'],
-      manager['contact_phone'],
-      profile['care_manager_mobile'],
-      profile['care_manager_phone'],
-      profile['careManagerPhone'],
-    ]);
-    return _CareManagerInfo(name: name, phone: phone);
-  }
-
-  String get initials {
-    final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return name.isNotEmpty ? name[0].toUpperCase() : 'C';
-  }
-}
-
 (IconData, Color, Color) _visualForServiceType(String type) {
   switch (type) {
     case 'labs':
@@ -1141,14 +1109,6 @@ String _firstNonEmpty(List<Object?> values) {
     if (text.isNotEmpty) return text;
   }
   return '';
-}
-
-Map<String, dynamic> _firstMap(List<Object?> values) {
-  for (final value in values) {
-    if (value is Map<String, dynamic>) return value;
-    if (value is Map) return Map<String, dynamic>.from(value);
-  }
-  return const {};
 }
 
 class _CareManagerCard extends StatelessWidget {
