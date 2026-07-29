@@ -7,6 +7,7 @@ import '../core/services/care_plan_service.dart';
 import '../core/services/health_services_api.dart';
 import '../core/services/wearables_service.dart';
 import 'app_bottom_nav.dart';
+import 'ai_health_analysis_screen.dart';
 import 'apps_screen.dart';
 import 'care_plan_screen.dart';
 import 'dashboard_screen.dart';
@@ -16,6 +17,7 @@ import 'medical_records_vault_screen.dart';
 import 'medications_screen.dart';
 import 'notification_screen.dart';
 import 'profile_screen.dart';
+import 'sage_screen.dart';
 import 'wearables_screen.dart';
 
 const _brand = Color(0xFF5B2EC6);
@@ -322,6 +324,14 @@ class _MenuScreenState extends State<MenuScreen> {
                   _MenuGrid(
                     items: [
                       _MenuTileData(
+                        icon: Icons.auto_awesome,
+                        iconColor: const Color(0xFF7C3AED),
+                        iconBg: const Color(0xFFF3EEFF),
+                        title: 'AI Health Analysis',
+                        subtitle: 'Insights powered by AI',
+                        onTap: () => _open(context, const AiHealthAnalysisScreen()),
+                      ),
+                      _MenuTileData(
                         icon: Icons.science_outlined,
                         iconColor: const Color(0xFF188EA2),
                         iconBg: const Color(0xFFE6F5F7),
@@ -613,80 +623,77 @@ class _AskSageBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 74,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      decoration: BoxDecoration(
-        color: _brand,
-        borderRadius: BorderRadius.circular(22),
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SageScreen()),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(Icons.auto_awesome, color: Colors.white),
+      child: Container(
+        height: 74,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF7C3AED), Color(0xFF5B2EC6)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Flexible(
-                      child: Text(
-                        'Ask Sage',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF5B2EC6).withValues(alpha: 0.30),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(Icons.auto_awesome, color: Colors.white),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ask Sage',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.24),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'COMING SOON',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                const Text(
-                  'Your 24/7 health concierge',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Color(0xFFE7DDFE),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
                   ),
-                ),
-              ],
+                  SizedBox(height: 3),
+                  Text(
+                    'Your 24/7 health concierge',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(0xFFE7DDFE),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: Colors.white,
+              size: 16,
+            ),
+          ],
+        ),
       ),
     );
   }
