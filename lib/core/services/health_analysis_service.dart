@@ -209,17 +209,26 @@ class HealthAnalysisService {
 
   /// POST /api/v1/health-analysis/users/:user_id/trigger
   /// Fire-and-forget: triggers a new AI analysis in the background.
+  /// Pass [profile] to give the AI patient context (name, age, conditions, etc.).
   Future<void> triggerAnalysis({
     String? userId,
     required String fileUrl,
     required String fileType,
+    Map<String, dynamic>? profile,
   }) async {
     final uid = userId ?? _userId;
     if (uid.isEmpty) throw const ApiException(401, 'Not authenticated');
     final token = await _token();
+    // Include the caller's profile snapshot when available so the backend
+    // AI model has patient context alongside the uploaded document.
+    final body = <String, dynamic>{
+      'file_url': fileUrl,
+      'file_type': fileType,
+      if (profile != null && profile.isNotEmpty) 'profile': profile,
+    };
     await ApiClient.instance.post(
       '/api/v1/health-analysis/users/$uid/trigger',
-      {'file_url': fileUrl, 'file_type': fileType},
+      body,
       token: token,
     );
   }
