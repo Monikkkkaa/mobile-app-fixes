@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/services/health_analysis_service.dart';
 import 'ai_health_analysis_screen.dart';
 
 const _ink = Color(0xFF11111A);
@@ -14,122 +15,50 @@ const _normalBg = Color(0xFFE6F9F1);
 const _errorFg = Color(0xFFDC2626);
 const _errorBg = Color(0xFFFFECEC);
 
-// ─── Data Model ───────────────────────────────────────────────────────────────
-
-enum _RoundStatus { done, failed }
-
-class _HistoryRound {
-  final int roundNumber;
-  final String date;
-  final String preview;
-  final int? score;
-  final _RoundStatus status;
-  final bool isActive;
-
-  const _HistoryRound({
-    required this.roundNumber,
-    required this.date,
-    required this.preview,
-    this.score,
-    this.status = _RoundStatus.done,
-    this.isActive = false,
-  });
-}
-
-// ─── Demo Data ────────────────────────────────────────────────────────────────
-
-final _rounds = <_HistoryRound>[
-  _HistoryRound(
-    roundNumber: 14,
-    date: '26/07/2026',
-    preview: 'blood test report for Santosh...',
-    score: 60,
-    isActive: true,
-  ),
-  _HistoryRound(
-    roundNumber: 13,
-    date: '26/07/2026',
-    preview: 'The blood test report confirms el...',
-    score: 60,
-  ),
-  _HistoryRound(
-    roundNumber: 12,
-    date: '26/07/2026',
-    preview: 'blood test report confirms el...',
-    score: 60,
-  ),
-  _HistoryRound(
-    roundNumber: 11,
-    date: '26/07/2026',
-    preview: 'newly uploaded blood test re...',
-    score: 60,
-  ),
-  _HistoryRound(
-    roundNumber: 10,
-    date: '26/07/2026',
-    preview: 'The blood test results confirm el...',
-    score: 60,
-  ),
-  _HistoryRound(
-    roundNumber: 9,
-    date: '26/07/2026',
-    preview: 'The blood test results reveal elev...',
-    score: 60,
-  ),
-  _HistoryRound(
-    roundNumber: 8,
-    date: '26/07/2026',
-    preview: "The patient's blood test results r...",
-    score: 65,
-  ),
-  _HistoryRound(
-    roundNumber: 7,
-    date: '26/07/2026',
-    preview: 'The uploaded document is a prof...',
-    score: 100,
-  ),
-  _HistoryRound(
-    roundNumber: 6,
-    date: '26/07/2026',
-    preview: 'Analysis could not be completed.',
-    status: _RoundStatus.failed,
-  ),
-  _HistoryRound(
-    roundNumber: 5,
-    date: '25/07/2026',
-    preview: 'Elevated fasting glucose and lipid...',
-    score: 58,
-  ),
-  _HistoryRound(
-    roundNumber: 4,
-    date: '24/07/2026',
-    preview: 'HbA1c trending downward from pr...',
-    score: 62,
-  ),
-  _HistoryRound(
-    roundNumber: 3,
-    date: '22/07/2026',
-    preview: 'Blood sugar within range. Vitamin...',
-    score: 70,
-  ),
-  _HistoryRound(
-    roundNumber: 2,
-    date: '20/07/2026',
-    preview: 'All lipid parameters normal. HbA...',
-    score: 75,
-  ),
-  _HistoryRound(
-    roundNumber: 1,
-    date: '18/07/2026',
-    preview: 'Baseline health analysis completed.',
-    score: 72,
-  ),
-];
-
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-class AiHistoryScreen extends StatelessWidget {
+class AiHistoryScreen extends StatefulWidget {
   const AiHistoryScreen({super.key});
+
+  @override
+  State<AiHistoryScreen> createState() => _AiHistoryScreenState();
+}
+
+class _AiHistoryScreenState extends State<AiHistoryScreen> {
+  List<HaRound> _rounds = [];
+  int _total = 0;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await HealthAnalysisService.instance.listHistory(limit: 50);
+      if (mounted) {
+        setState(() {
+          _rounds = result.rounds;
+          _total = result.total;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceFirst('ApiException', 'Error');
+          _loading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -146,10 +75,7 @@ class AiHistoryScreen extends StatelessWidget {
                 children: [
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                     color: _ink,
                   ),
                   Container(
@@ -163,67 +89,115 @@ class AiHistoryScreen extends StatelessWidget {
                       ),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
-                      Icons.auto_awesome,
-                      color: Colors.white,
-                      size: 18,
-                    ),
+                    child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
+                        const Text(
                           'AI Response History',
-                          style: TextStyle(
-                            color: _ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                          ),
+                          style: TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w900),
                         ),
                         Text(
-                          '14 rounds · rolling context',
-                          style: TextStyle(
-                            color: _muted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          _loading
+                              ? 'Loading…'
+                              : '$_total round${_total == 1 ? '' : 's'} · rolling context',
+                          style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w500),
                         ),
                       ],
                     ),
+                  ),
+                  // Reload button
+                  IconButton(
+                    onPressed: _loading ? null : _load,
+                    icon: _loading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: _brand),
+                          )
+                        : const Icon(Icons.refresh_rounded, size: 20, color: _brand),
                   ),
                 ],
               ),
             ),
             const Divider(height: 1, thickness: 1, color: _line),
 
-            // ── List ──
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                itemCount: _rounds.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final round = _rounds[index];
-                  return GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => AiHealthAnalysisScreen(
-                          roundNumber: round.roundNumber,
-                          isFailed: round.status == _RoundStatus.failed,
-                        ),
-                      ),
-                    ),
-                    child: _RoundCard(round: round),
-                  );
-                },
-              ),
-            ),
+            // ── Body ──
+            Expanded(child: _buildBody()),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: _brand, strokeWidth: 2.5),
+      );
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_rounded, color: _muted, size: 48),
+              const SizedBox(height: 16),
+              Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 13)),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Try Again'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _brand,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_rounds.isEmpty) {
+      return const Center(
+        child: Text(
+          'No analysis history yet.',
+          style: TextStyle(color: _muted, fontSize: 14),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      color: _brand,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        itemCount: _rounds.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final round = _rounds[index];
+          // The first (index 0) item is the latest/active round
+          final isActive = index == 0;
+          return GestureDetector(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AiHealthAnalysisScreen(preloadedRound: round),
+              ),
+            ),
+            child: _RoundCard(round: round, isActive: isActive),
+          );
+        },
       ),
     );
   }
@@ -232,8 +206,9 @@ class AiHistoryScreen extends StatelessWidget {
 // ─── Round Card ───────────────────────────────────────────────────────────────
 
 class _RoundCard extends StatelessWidget {
-  final _HistoryRound round;
-  const _RoundCard({required this.round});
+  final HaRound round;
+  final bool isActive;
+  const _RoundCard({required this.round, required this.isActive});
 
   Color _scoreColor(int score) {
     if (score >= 80) return _normalFg;
@@ -247,10 +222,26 @@ class _RoundCard extends StatelessWidget {
     return _errorBg;
   }
 
+  String _formatDate(DateTime? dt) {
+    if (dt == null) return '';
+    return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isFailed = round.status == _RoundStatus.failed;
-    final isActive = round.isActive;
+    final isFailed = round.isFailed;
+    final score = round.result?.overallHealthScore;
+    final date = _formatDate(round.createdAt);
+
+    // Build a short preview from the summary
+    String preview = '';
+    if (round.result?.summary.isNotEmpty == true) {
+      preview = round.result!.summary;
+    } else if (isFailed) {
+      preview = round.errorMessage ?? 'Analysis could not be completed.';
+    } else if (round.isPending) {
+      preview = 'Analysis in progress…';
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
@@ -290,73 +281,71 @@ class _RoundCard extends StatelessWidget {
                         height: 1.25,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     if (isFailed)
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: _errorBg,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: const Text(
                           'Failed',
-                          style: TextStyle(
-                            color: _errorFg,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: TextStyle(color: _errorFg, fontSize: 10, fontWeight: FontWeight.w700),
+                        ),
+                      )
+                    else if (round.isPending)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: _warningBg,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Processing',
+                          style: TextStyle(color: _warningFg, fontSize: 10, fontWeight: FontWeight.w700),
                         ),
                       ),
-                    const SizedBox(width: 6),
-                    Text(
-                      round.date,
-                      style: const TextStyle(
-                        color: _muted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
+                    const SizedBox(width: 4),
+                    if (date.isNotEmpty)
+                      Text(
+                        date,
+                        style: const TextStyle(color: _muted, fontSize: 11.5, fontWeight: FontWeight.w500),
                       ),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  round.preview,
-                  style: TextStyle(
-                    color: isFailed ? _muted : _ink,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
+                if (preview.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    preview,
+                    style: TextStyle(
+                      color: isFailed ? _muted : _ink,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                ],
               ],
             ),
           ),
           const SizedBox(width: 12),
 
           // Score badge
-          if (round.score != null)
+          if (score != null)
             Container(
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: _scoreBg(round.score!),
+                color: _scoreBg(score),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: _scoreColor(round.score!).withValues(alpha: 0.35),
-                ),
+                border: Border.all(color: _scoreColor(score).withValues(alpha: 0.35)),
               ),
               alignment: Alignment.center,
               child: Text(
-                '${round.score}',
-                style: TextStyle(
-                  color: _scoreColor(round.score!),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                ),
+                '$score',
+                style: TextStyle(color: _scoreColor(score), fontSize: 16, fontWeight: FontWeight.w900),
               ),
             )
           else
@@ -364,14 +353,18 @@ class _RoundCard extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: _errorBg,
+                color: isFailed ? _errorBg : _warningBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _errorFg.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: isFailed
+                      ? _errorFg.withValues(alpha: 0.3)
+                      : _warningFg.withValues(alpha: 0.3),
+                ),
               ),
               alignment: Alignment.center,
-              child: const Icon(
-                Icons.close_rounded,
-                color: _errorFg,
+              child: Icon(
+                isFailed ? Icons.close_rounded : Icons.hourglass_empty_rounded,
+                color: isFailed ? _errorFg : _warningFg,
                 size: 20,
               ),
             ),
