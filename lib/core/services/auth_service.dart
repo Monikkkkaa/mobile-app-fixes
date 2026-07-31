@@ -98,12 +98,20 @@ class AuthService {
     );
   }
 
+  /// Restores a persisted session from secure storage and eagerly validates it.
+  /// Returns true only if a usable (live or refreshable) access token exists.
+  /// This is the authoritative "is the user logged in?" check used at startup.
   Future<bool> restoreSession() async {
     final session = await SecureTokenStore.instance.read();
     accessToken = session.accessToken;
     refreshToken = session.refreshToken;
     expiresAt = session.expiresAt;
-    return accessToken != null && accessToken!.isNotEmpty;
+
+    if (accessToken == null || accessToken!.isEmpty) return false;
+
+    // Eagerly validate / refresh so callers get a reliable answer.
+    final token = await ensureAccessToken();
+    return token != null && token.isNotEmpty;
   }
 
   Future<String?> ensureAccessToken() async {
@@ -117,8 +125,11 @@ class AuthService {
         expiresAt!.toUtc().isAfter(now.add(const Duration(minutes: 2)))) {
       return accessToken;
     }
+    // No refresh token available — the session is dead. Clear it so the app
+    // routes back to sign-in rather than retrying forever with an expired token.
     if (refreshToken == null || refreshToken!.isEmpty) {
-      return accessToken;
+      await clearSession();
+      return null;
     }
     Map<String, dynamic> res;
     try {
@@ -173,12 +184,13 @@ class AuthService {
       return currentUser!;
     }
 
-    if (accessToken == null) {
+    final token = await ensureAccessToken();
+    if (token == null) {
       throw const ApiException(401, 'Not authenticated');
     }
     final res = await ApiClient.instance.get(
       '/api/v1/profile',
-      token: accessToken,
+      token: token,
     );
     final data = res['data'];
     if (data is! Map<String, dynamic>) {
