@@ -9,6 +9,7 @@ import 'menu_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointment_detail_screen.dart';
 import 'doctor_appointment_request_screen.dart';
+import 'doctor_detail_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
@@ -32,7 +33,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     'Pediatrics',
   ];
 
-  List<_Doctor> _doctors = [];
+  List<Doctor> _doctors = [];
   bool _isLoading = true;
   String? _error;
 
@@ -61,7 +62,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
       final doctorsData = _extractList(data);
       if (!mounted) return;
       setState(() {
-        _doctors = doctorsData.whereType<Map>().map((d) => _Doctor.fromJson(Map<String, dynamic>.from(d))).toList();
+        _doctors = doctorsData.whereType<Map>().map((d) => Doctor.fromJson(Map<String, dynamic>.from(d))).toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -312,214 +313,221 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   }
 }
 
+
 class _DoctorCard extends StatelessWidget {
-  final _Doctor doctor;
+  final Doctor doctor;
   const _DoctorCard({required this.doctor});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => DoctorDetailScreen(doctor: doctor),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Avatar
-              Container(
-                width: 60,
-                height: 60,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: doctor.avatarColor,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child:
-                    (doctor.profilePhoto != null &&
-                        doctor.profilePhoto!.isNotEmpty)
-                    ? Image.network(
-                        doctor.profilePhoto!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Icon(
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Avatar
+                Container(
+                  width: 60,
+                  height: 60,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: doctor.avatarColor,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: (doctor.profilePhoto != null &&
+                          doctor.profilePhoto!.isNotEmpty)
+                      ? Image.network(
+                          doctor.profilePhoto!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                            Icons.person,
+                            color: doctor.avatarIconColor,
+                            size: 32,
+                          ),
+                        )
+                      : Icon(
                           Icons.person,
                           color: doctor.avatarIconColor,
                           size: 32,
                         ),
-                      )
-                    : Icon(
-                        Icons.person,
-                        color: doctor.avatarIconColor,
-                        size: 32,
-                      ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      doctor.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF1A1A2E),
-                      ),
-                    ),
-                    Text(
-                      doctor.specialty,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: _brand,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 12,
-                          color: Color(0xFF9CA3AF),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        doctor.name,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1A1A2E),
                         ),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          child: Text(
-                            doctor.hospital,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF9CA3AF),
-                            ),
+                      ),
+                      Text(
+                        doctor.specialty,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: _brand,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 12,
+                            color: Color(0xFF9CA3AF),
                           ),
-                        ),
-                      ],
-                    ),
-                    if (doctor.email != null && doctor.email!.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.email_outlined,
-                              size: 12,
-                              color: Color(0xFF9CA3AF),
-                            ),
-                            const SizedBox(width: 2),
-                            Expanded(
-                              child: Text(
-                                doctor.email!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF9CA3AF),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: Text(
+                              doctor.hospital,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF9CA3AF),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-
-                  ],
-                ),
-              ),
-
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Divider(color: Color(0xFFF3F4F6), height: 1),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(Icons.star, color: Color(0xFFFBBF24), size: 14),
-              const SizedBox(width: 4),
-              Text(
-                '${doctor.rating} (${doctor.reviews} reviews)',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-              ),
-              const SizedBox(width: 12),
-              const Icon(
-                Icons.access_time_outlined,
-                size: 13,
-                color: Color(0xFF9CA3AF),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                doctor.experience,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              const Icon(Icons.refresh, size: 13, color: Color(0xFF9CA3AF)),
-              const SizedBox(width: 4),
-              Text(
-                doctor.languages,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Spacer(),
-              SizedBox(
-                height: 36,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const DoctorAppointmentRequestScreen(),
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _brand,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(
-                          Icons.calendar_month_outlined,
-                          size: 14,
-                          color: Colors.white,
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Request Appointment',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                      if (doctor.email != null && doctor.email!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.email_outlined,
+                                size: 12,
+                                color: Color(0xFF9CA3AF),
+                              ),
+                              const SizedBox(width: 2),
+                              Expanded(
+                                child: Text(
+                                  doctor.email!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF9CA3AF),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(color: Color(0xFFF3F4F6), height: 1),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.star, color: Color(0xFFFBBF24), size: 14),
+                const SizedBox(width: 4),
+                Text(
+                  '${doctor.rating} (${doctor.reviews} reviews)',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                ),
+                const SizedBox(width: 12),
+                const Icon(
+                  Icons.access_time_outlined,
+                  size: 13,
+                  color: Color(0xFF9CA3AF),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  doctor.experience,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.refresh, size: 13, color: Color(0xFF9CA3AF)),
+                const SizedBox(width: 4),
+                Text(
+                  doctor.languages,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Spacer(),
+                SizedBox(
+                  height: 36,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DoctorAppointmentRequestScreen(doctor: doctor),
+                        ),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _brand,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(
+                            Icons.calendar_month_outlined,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Request Appointment',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -571,7 +579,7 @@ class _DoctorsErrorState extends StatelessWidget {
 // ─── Request Appointment Bottom Sheet ────────────────────────────────────────
 
 class _RequestAppointmentSheet extends StatefulWidget {
-  final _Doctor doctor;
+  final Doctor doctor;
   const _RequestAppointmentSheet({required this.doctor});
 
   @override
@@ -1098,7 +1106,7 @@ class _ProfileIconButton extends StatelessWidget {
   }
 }
 
-class _Doctor {
+class Doctor {
   final String name, specialty, hospital, experience, languages, nextSlot;
   final double rating;
   final int reviews;
@@ -1110,7 +1118,91 @@ class _Doctor {
   final String? profilePhoto;
   final String? doctorUserId;
 
-  const _Doctor({
+  // ── Professional Info ──────────────────────────────────────────────────────
+  final String? fName;
+  final String? lName;
+  final String? title;
+  final String? gender;
+  final String? dob;
+  final String? nationality;
+  final String? bio;
+  final String? detailedProfile;
+  final String? clinicalInterests;
+  final String? status;
+
+  // Registration & Verification
+  final String? medicalRegistrationNo;
+  final String? issuingCouncil;
+  final String? nmcRegistrationNo;
+  final String? registrationValidTill;
+  final String? verificationStatus;
+
+  // Specialty & Expertise
+  final String? primaryQualification;
+  final String? superSpecialty;
+  final List<String> specialties;
+  final List<String> expertiseTags;
+  final String? proceduresPerformed;
+  final String? surgeryTypes;
+
+  // ── Contact ────────────────────────────────────────────────────────────────
+  final String? whatsapp;
+  final String? preferredContact;
+  final String? zoomId;
+  final String? secretaryName;
+  final String? secretaryMobile;
+  final String? secretaryWhatsapp;
+  final String? secretaryEmail;
+
+  // ── Clinic & Affiliations ─────────────────────────────────────────────────
+  final String? clinicName;
+  final String? clinicAddress;
+  final String? clinicCountry;
+  final String? clinicCity;
+  final String? clinicState;
+  final String? clinicPinCode;
+  final String? clinicLandmark;
+  final String? clinicConsultationHours;
+  final String? clinicBreakHours;
+  final String? clinicGoogleMapsLink;
+  final List<Map<String, dynamic>> affiliations;
+
+  // ── Services & Fees ───────────────────────────────────────────────────────
+  final bool inPersonConsultation;
+  final double? inPersonFee;
+  final bool onlineConsultation;
+  final double? onlineFee;
+  final bool phoneFollowUp;
+  final double? phoneFollowUpFee;
+  final bool homeVisit;
+  final double? homeVisitFee;
+  final bool emergencyConsultation;
+  final bool secondOpinion;
+  final bool internationalConsultation;
+  final String? durationNewPatient;
+  final String? durationFollowUp;
+  final String? appointmentBufferTime;
+  final List<String> homeHealthcareServices;
+  final String? serviceRadius;
+  final String? homeVisitCharges;
+  final List<String> digitalHealthWillingness;
+
+  // ── Metrics & Operations ─────────────────────────────────────────────────
+  final String? patientSatisfactionScore;
+  final String? responseTime;
+  final String? appointmentAcceptanceRate;
+  final String? homeVisitAcceptanceRate;
+  final String? emergencyResponseRating;
+  final String? conciergeTeamFeedback;
+  final String? hundredPlusStatus;
+  final String? doctorCategory;
+  final String? preferredCommunication;
+  final String? emrSystemUsed;
+  final bool apiIntegrationAvailable;
+  final bool fastTrackAvailability;
+  final bool emergencyAvailability;
+
+  const Doctor({
     required this.name,
     required this.specialty,
     required this.hospital,
@@ -1127,36 +1219,100 @@ class _Doctor {
     this.mobile,
     this.profilePhoto,
     this.doctorUserId,
+    this.fName,
+    this.lName,
+    this.title,
+    this.gender,
+    this.dob,
+    this.nationality,
+    this.bio,
+    this.detailedProfile,
+    this.clinicalInterests,
+    this.status,
+    this.medicalRegistrationNo,
+    this.issuingCouncil,
+    this.nmcRegistrationNo,
+    this.registrationValidTill,
+    this.verificationStatus,
+    this.primaryQualification,
+    this.superSpecialty,
+    this.specialties = const [],
+    this.expertiseTags = const [],
+    this.proceduresPerformed,
+    this.surgeryTypes,
+    this.whatsapp,
+    this.preferredContact,
+    this.zoomId,
+    this.secretaryName,
+    this.secretaryMobile,
+    this.secretaryWhatsapp,
+    this.secretaryEmail,
+    this.clinicName,
+    this.clinicAddress,
+    this.clinicCountry,
+    this.clinicCity,
+    this.clinicState,
+    this.clinicPinCode,
+    this.clinicLandmark,
+    this.clinicConsultationHours,
+    this.clinicBreakHours,
+    this.clinicGoogleMapsLink,
+    this.affiliations = const [],
+    this.inPersonConsultation = false,
+    this.inPersonFee,
+    this.onlineConsultation = false,
+    this.onlineFee,
+    this.phoneFollowUp = false,
+    this.phoneFollowUpFee,
+    this.homeVisit = false,
+    this.homeVisitFee,
+    this.emergencyConsultation = false,
+    this.secondOpinion = false,
+    this.internationalConsultation = false,
+    this.durationNewPatient,
+    this.durationFollowUp,
+    this.appointmentBufferTime,
+    this.homeHealthcareServices = const [],
+    this.serviceRadius,
+    this.homeVisitCharges,
+    this.digitalHealthWillingness = const [],
+    this.patientSatisfactionScore,
+    this.responseTime,
+    this.appointmentAcceptanceRate,
+    this.homeVisitAcceptanceRate,
+    this.emergencyResponseRating,
+    this.conciergeTeamFeedback,
+    this.hundredPlusStatus,
+    this.doctorCategory,
+    this.preferredCommunication,
+    this.emrSystemUsed,
+    this.apiIntegrationAvailable = false,
+    this.fastTrackAvailability = false,
+    this.emergencyAvailability = false,
   });
 
-  factory _Doctor.fromJson(Map<String, dynamic> json) {
+  factory Doctor.fromJson(Map<String, dynamic> json) {
     final user = json['user'] is Map ? Map<String, dynamic>.from(json['user'] as Map) : const <String, dynamic>{};
     final profile = json['profile'] is Map ? Map<String, dynamic>.from(json['profile'] as Map) : const <String, dynamic>{};
-    final title = _firstNonEmpty([json['title'], user['title'], 'Dr.']);
+
+    final titleVal = _firstNonEmpty([json['title'], user['title'], 'Dr.']);
+    final fNameVal = _firstNonEmpty([json['f_name'], user['f_name'], profile['f_name']]);
+    final lNameVal = _firstNonEmpty([json['l_name'], user['l_name'], profile['l_name']]);
     final fullName = _firstNonEmpty([
-      json['full_name'],
-      json['name'],
-      user['full_name'],
-      user['name'],
-      '${_string(json['f_name'])} ${_string(json['l_name'])}'.trim(),
-      '${_string(user['f_name'])} ${_string(user['l_name'])}'.trim(),
+      json['full_name'], json['name'],
+      user['full_name'], user['name'],
+      '$fNameVal $lNameVal'.trim(),
       'Unknown',
     ]);
-    final name = fullName.startsWith('Dr.') ? fullName : '$title $fullName'.trim();
+    final name = fullName.startsWith('Dr.') ? fullName : '$titleVal $fullName'.trim();
+
     final specialty = _firstNonEmpty([
-      json['primary_specialty'],
-      json['specialty'],
-      json['specialization'],
-      profile['primary_specialty'],
-      'General Physician',
+      json['primary_specialty'], json['specialty'], json['specialization'],
+      profile['primary_specialty'], 'General Physician',
     ]);
     final hospital = _firstNonEmpty([
-      json['hospital'],
-      json['clinic_name'],
-      json['clinic'],
-      json['organization'],
-      profile['hospital'],
-      'Clinic details unavailable',
+      json['clinic_name'], json['hospital'], json['clinic'], json['organization'],
+      profile['hospital'], 'Clinic details unavailable',
     ]);
     final experience = _firstNonEmpty([
       json['experience'],
@@ -1166,17 +1322,39 @@ class _Doctor {
     final languages = _formatList(_firstNonEmpty([json['languages'], json['known_languages'], profile['languages']]));
     final rating = double.tryParse(_string(json['rating'])) ?? 4.8;
     final reviews = int.tryParse(_string(json['reviews_count'] ?? json['reviews'])) ?? 0;
-    final status = _string(json['status']).toLowerCase();
-    final available = status.isEmpty || status == 'active' || status == 'available';
-    final id = _firstNonEmpty([
-      json['id'],
-      json['doctor_id'],
-      json['user_id'],
-      user['id'],
-      profile['id'],
-    ]);
+    final statusVal = _firstNonEmpty([json['status'], user['status']]);
+    final available = statusVal.isEmpty || statusVal.toLowerCase() == 'active' || statusVal.toLowerCase() == 'available';
+    final id = _firstNonEmpty([json['id'], json['doctor_id'], json['user_id'], user['id'], profile['id']]);
 
-    return _Doctor(
+    List<String> strList(dynamic v) {
+      if (v is List) return v.where((e) => e != null).map((e) => e.toString()).toList();
+      if (v is String && v.trim().isNotEmpty) {
+        try {
+          final parsed = jsonDecode(v);
+          if (parsed is List) return parsed.map((e) => e.toString()).toList();
+        } catch (_) {}
+        return [v];
+      }
+      return [];
+    }
+
+    List<Map<String, dynamic>> affiliationsList(dynamic v) {
+      if (v is List) return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      return [];
+    }
+
+    double? fee(dynamic v) {
+      if (v == null) return null;
+      final n = double.tryParse(v.toString());
+      return (n != null && n > 0) ? n : null;
+    }
+
+    String? nullable(dynamic v) {
+      final s = _string(v);
+      return s.isEmpty ? null : s;
+    }
+
+    return Doctor(
       name: name,
       specialty: specialty,
       hospital: hospital,
@@ -1192,10 +1370,80 @@ class _Doctor {
         DoctorTag(label: 'Video', icon: Icons.videocam_outlined, isPrimary: false),
         DoctorTag(label: 'In-Person', icon: Icons.check_circle_outline, isPrimary: true),
       ],
-      email: _firstNonEmpty([json['email'], user['email']]),
-      mobile: _firstNonEmpty([json['mobile'], json['phone'], user['mobile'], user['phone']]),
+      email: nullable(_firstNonEmpty([json['email'], user['email']])),
+      mobile: nullable(_firstNonEmpty([json['mobile'], json['phone'], user['mobile'], user['phone']])),
       profilePhoto: _absoluteUrl(_firstNonEmpty([json['profile_photo'], user['profile_photo'], profile['profile_photo']])),
       doctorUserId: id,
+      fName: nullable(fNameVal),
+      lName: nullable(lNameVal),
+      title: nullable(titleVal == 'Dr.' && fNameVal.isEmpty ? null : titleVal),
+      gender: nullable(json['gender'] ?? user['gender']),
+      dob: nullable(json['dob'] ?? user['dob']),
+      nationality: nullable(json['nationality'] ?? user['nationality']),
+      bio: nullable(json['bio'] ?? profile['bio']),
+      detailedProfile: nullable(json['detailed_profile'] ?? profile['detailed_profile']),
+      clinicalInterests: nullable(json['clinical_interests'] ?? profile['clinical_interests']),
+      status: nullable(statusVal),
+      medicalRegistrationNo: nullable(json['medical_registration_no'] ?? profile['medical_registration_no']),
+      issuingCouncil: nullable(json['issuing_council'] ?? profile['issuing_council']),
+      nmcRegistrationNo: nullable(json['nmc_registration_no'] ?? profile['nmc_registration_no']),
+      registrationValidTill: nullable(json['registration_valid_till'] ?? profile['registration_valid_till']),
+      verificationStatus: nullable(json['verification_status'] ?? profile['verification_status']),
+      primaryQualification: nullable(json['primary_qualification'] ?? profile['primary_qualification']),
+      superSpecialty: nullable(json['super_specialty'] ?? profile['super_specialty']),
+      specialties: strList(json['specialties'] ?? profile['specialties']),
+      expertiseTags: strList(json['expertise_tags'] ?? profile['expertise_tags']),
+      proceduresPerformed: nullable(json['procedures_performed'] ?? profile['procedures_performed']),
+      surgeryTypes: nullable(json['surgery_types'] ?? profile['surgery_types']),
+      whatsapp: nullable(json['whatsapp'] ?? user['whatsapp']),
+      preferredContact: nullable(json['preferred_contact'] ?? profile['preferred_contact']),
+      zoomId: nullable(json['zoom_id'] ?? profile['zoom_id']),
+      secretaryName: nullable(json['secretary_name'] ?? profile['secretary_name']),
+      secretaryMobile: nullable(json['secretary_mobile'] ?? profile['secretary_mobile']),
+      secretaryWhatsapp: nullable(json['secretary_whatsapp'] ?? profile['secretary_whatsapp']),
+      secretaryEmail: nullable(json['secretary_email'] ?? profile['secretary_email']),
+      clinicName: nullable(json['clinic_name'] ?? profile['clinic_name']),
+      clinicAddress: nullable(json['clinic_address'] ?? profile['clinic_address']),
+      clinicCountry: nullable(json['clinic_country'] ?? profile['clinic_country']),
+      clinicCity: nullable(json['clinic_city'] ?? profile['clinic_city']),
+      clinicState: nullable(json['clinic_state'] ?? profile['clinic_state']),
+      clinicPinCode: nullable(json['clinic_pin_code'] ?? profile['clinic_pin_code']),
+      clinicLandmark: nullable(json['clinic_landmark'] ?? profile['clinic_landmark']),
+      clinicConsultationHours: nullable(json['clinic_consultation_hours'] ?? profile['clinic_consultation_hours']),
+      clinicBreakHours: nullable(json['clinic_break_hours'] ?? profile['clinic_break_hours']),
+      clinicGoogleMapsLink: nullable(json['clinic_google_maps_link'] ?? profile['clinic_google_maps_link']),
+      affiliations: affiliationsList(json['affiliations'] ?? profile['affiliations']),
+      inPersonConsultation: json['in_person_consultation'] == true,
+      inPersonFee: fee(json['in_person_fee']),
+      onlineConsultation: json['online_consultation'] == true,
+      onlineFee: fee(json['online_fee']),
+      phoneFollowUp: json['phone_follow_up'] == true,
+      phoneFollowUpFee: fee(json['phone_follow_up_fee']),
+      homeVisit: json['home_visit'] == true,
+      homeVisitFee: fee(json['home_visit_fee']),
+      emergencyConsultation: json['emergency_consultation'] == true,
+      secondOpinion: json['second_opinion'] == true,
+      internationalConsultation: json['international_consultation'] == true,
+      durationNewPatient: nullable(json['duration_new_patient']),
+      durationFollowUp: nullable(json['duration_follow_up']),
+      appointmentBufferTime: nullable(json['appointment_buffer_time']),
+      homeHealthcareServices: strList(json['home_healthcare_services']),
+      serviceRadius: nullable(json['service_radius']),
+      homeVisitCharges: nullable(json['home_visit_charges']),
+      digitalHealthWillingness: strList(json['digital_health_willingness']),
+      patientSatisfactionScore: nullable(json['patient_satisfaction_score']),
+      responseTime: nullable(json['response_time']),
+      appointmentAcceptanceRate: nullable(json['appointment_acceptance_rate']),
+      homeVisitAcceptanceRate: nullable(json['home_visit_acceptance_rate']),
+      emergencyResponseRating: nullable(json['emergency_response_rating']),
+      conciergeTeamFeedback: nullable(json['concierge_team_feedback']),
+      hundredPlusStatus: nullable(json['hundred_plus_status']),
+      doctorCategory: nullable(json['doctor_category']),
+      preferredCommunication: nullable(json['preferred_communication']),
+      emrSystemUsed: nullable(json['emr_system_used']),
+      apiIntegrationAvailable: json['api_integration_available'] == true,
+      fastTrackAvailability: json['fast_track_availability'] == true,
+      emergencyAvailability: json['emergency_availability'] == true,
     );
   }
 }
