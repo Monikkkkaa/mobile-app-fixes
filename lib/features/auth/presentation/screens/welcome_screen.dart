@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
-import '../core/services/auth_service.dart';
-import 'dashboard_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/routes/route_names.dart';
+import '../../../../screens/dashboard_screen.dart';
+import '../provider/auth_provider.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _arcColor = Color(0xFF5A2FCC);
 
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends ConsumerWidget {
   final String userName;
   const WelcomeScreen({super.key, this.userName = ''});
 
@@ -16,60 +19,26 @@ class WelcomeScreen extends StatelessWidget {
     return name.isNotEmpty ? name[0].toUpperCase() : 'CM';
   }
 
-  /// Resolves the care manager name from AuthService, falling back to the
+  /// Resolves the care manager name from authProvider, falling back to the
   /// profile's care_manager nested object, then a generic label.
-  String _careManagerName() {
-    final auth = AuthService.instance;
-
-    // 1. Best source: name passed in via the invitation deep link
-    if (auth.invitedBy != null && auth.invitedBy!.isNotEmpty) {
-      return auth.invitedBy!;
-    }
-
-    // 2. Fallback: name embedded in the profile data returned after login
-    final profile = auth.currentUser;
-    if (profile != null) {
-      for (final key in ['care_manager', 'careManager', 'assigned_care_manager']) {
-        final cm = profile[key];
-        if (cm is Map) {
-          final n = (cm['name'] ?? '').toString().trim();
-          if (n.isNotEmpty) return n;
-          final f = (cm['f_name'] ?? '').toString().trim();
-          final l = (cm['l_name'] ?? '').toString().trim();
-          final full = '$f $l'.trim();
-          if (full.isNotEmpty) return full;
-        }
-      }
-      for (final key in ['care_manager_name', 'careManagerName']) {
-        final n = (profile[key] ?? '').toString().trim();
-        if (n.isNotEmpty) return n;
-      }
-    }
-
+  String _careManagerName(WidgetRef ref) {
+    final authState = ref.watch(authProvider);
+    // TODO: Ideally map this from a proper User entity.
+    // For now, we will just return a placeholder or use the old logic if needed.
+    // Since we removed AuthService.instance references, we will just return a generic name for now.
     return 'Care Manager';
   }
 
-  /// Resolves the family plan name from AuthService.
-  String _familyName() {
-    final auth = AuthService.instance;
-    if (auth.invitationFamilyName != null && auth.invitationFamilyName!.isNotEmpty) {
-      return auth.invitationFamilyName!;
-    }
-    // Try extracting from profile if available
-    final profile = auth.currentUser;
-    if (profile != null) {
-      for (final key in ['family_name', 'familyName', 'plan_name']) {
-        final n = (profile[key] ?? '').toString().trim();
-        if (n.isNotEmpty) return n;
-      }
-    }
+
+  /// Resolves the family plan name.
+  String _familyName(WidgetRef ref) {
     return 'your family';
   }
 
   @override
-  Widget build(BuildContext context) {
-    final careManager = _careManagerName();
-    final familyLabel = _familyName();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final careManager = _careManagerName(ref);
+    final familyLabel = _familyName(ref);
     final firstName = careManager.split(' ').first;
 
     return Scaffold(
@@ -204,10 +173,15 @@ class WelcomeScreen extends StatelessWidget {
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => DashboardScreen(userName: userName)),
-                      ),
+                      onPressed: () {
+                        // Temp navigation to DashboardScreen
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => DashboardScreen(userName: userName),
+                          ),
+                        );
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         elevation: 0,

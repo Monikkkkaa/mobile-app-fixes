@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../core/config/app_config.dart';
-import '../core/network/api_client.dart';
-import '../core/services/auth_service.dart';
-import 'welcome_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/routes/route_names.dart';
+import '../../../profile/presentation/provider/user_provider.dart';
 
 const _brand = Color(0xFF4B1FBF);
 
@@ -35,14 +37,14 @@ class _FieldDef {
   });
 }
 
-class CompleteProfileScreen extends StatefulWidget {
+class CompleteProfileScreen extends ConsumerStatefulWidget {
   const CompleteProfileScreen({super.key});
 
   @override
-  State<CompleteProfileScreen> createState() => _CompleteProfileScreenState();
+  ConsumerState<CompleteProfileScreen> createState() => _CompleteProfileScreenState();
 }
 
-class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
+class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
@@ -285,16 +287,12 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       _error = null;
     });
     try {
-      final profile = await AuthService.instance.getProfile();
+      await ref.read(userProvider.notifier).fetchProfile();
+      final profile = ref.read(userProvider).profile;
+      if (profile == null) throw Exception('Failed to load profile');
       if (!mounted) return;
       setState(() {
         _profile = _normalizeProfile(Map<String, dynamic>.from(profile));
-        _fetching = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
         _fetching = false;
       });
     } catch (e) {
@@ -324,40 +322,32 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     return profile;
   }
 
-  Future<void> _saveAndComplete() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final payload = Map<String, dynamic>.from(_profile);
-      for (final key in _readOnlyKeys) {
-        payload.remove(key);
-      }
-      await AuthService.instance.updateProfile(payload);
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => WelcomeScreen(userName: AuthService.instance.userName),
-        ),
-      );
-    } on ApiException catch (e) {
-      setState(() => _error = e.message);
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
+  Future<void> _saveAndNext() async {
+    FocusScope.of(context).unfocus();
+    final isLast = _currentPage == _pages.length - 1;
+    if (!isLast) {
+      _goToPage(_currentPage + 1);
+      return;
+    }
+    
+    final payload = Map<String, dynamic>.from(_profile);
+    for (final key in _readOnlyKeys) {
+      payload.remove(key);
+    }
+    
+    final success = await ref.read(userProvider.notifier).updateProfile(payload);
+    if (!mounted) return;
+    
+    if (success) {
+      context.go(RouteNames.welcome);
+    } else {
+      final error = ref.read(userProvider).error;
+      setState(() => _error = error ?? 'An error occurred.');
     }
   }
 
   void _skip() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => WelcomeScreen(userName: AuthService.instance.userName),
-      ),
-    );
+    context.go(RouteNames.welcome);
   }
 
   void _goToPage(int page) {
@@ -372,7 +362,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     if (raw == null || raw.trim().isEmpty) return '';
     final value = raw.trim();
     if (value.startsWith('http://') || value.startsWith('https://')) return value;
-    return '${AppConfig.baseUrl}$value';
+    final baseUrl = dotenv.env['API_BASE_URL'] ?? ApiEndpoints.baseUrl;
+    return '$baseUrl$value';
   }
 
   String _formatLabel(String key) {
@@ -689,7 +680,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   }
 
   Widget _buildProfileHeader() {
-    final photoUrl = AuthService.instance.profilePhotoUrl(_profile);
+    final photoRaw = _profile['profile_photo']?.toString();
+    final photoUrl = photoRaw != null ? _resolveUrl(photoRaw) : null;
     final name = [
       _profile['f_name']?.toString() ?? '',
       _profile['l_name']?.toString() ?? '',
@@ -837,7 +829,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
               onPressed: _loading
                   ? null
                   : isLastPage
-                      ? _saveAndComplete
+                      ? _saveAndNext
                       : () => _goToPage(_currentPage + 1),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _brand,

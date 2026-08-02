@@ -1,21 +1,21 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import '../core/network/api_client.dart';
-import '../core/services/auth_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../provider/auth_provider.dart';
 import 'otp_screen.dart';
 import 'sign_in_screen.dart';
 
 const _brand = Color(0xFF2D1B8E);
 
-class EmailScreen extends StatefulWidget {
+class EmailScreen extends ConsumerStatefulWidget {
   final bool fromInvite;
   const EmailScreen({super.key, this.fromInvite = false});
 
   @override
-  State<EmailScreen> createState() => _EmailScreenState();
+  ConsumerState<EmailScreen> createState() => _EmailScreenState();
 }
 
-class _EmailScreenState extends State<EmailScreen> {
+class _EmailScreenState extends ConsumerState<EmailScreen> {
   final _emailController = TextEditingController();
   bool _loading = false;
   String? _error;
@@ -32,10 +32,11 @@ class _EmailScreenState extends State<EmailScreen> {
   }
 
   Future<void> _sendOtp() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      await AuthService.instance.sendEmailOtp(_emailController.text.trim());
-      if (!mounted) return;
+    final success = await ref
+        .read(authProvider.notifier)
+        .sendOtp(_emailController.text.trim(), 'email');
+    if (!mounted) return;
+    if (success) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -46,12 +47,6 @@ class _EmailScreenState extends State<EmailScreen> {
           ),
         ),
       );
-    } on ApiException catch (e) {
-      setState(() => _error = e.message);
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -178,44 +173,52 @@ class _EmailScreenState extends State<EmailScreen> {
                 ),
               ),
 
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(_error!,
-                    style:
-                        const TextStyle(color: Colors.red, fontSize: 13)),
-              ],
-
-              const SizedBox(height: 28),
-
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _isValid && !_loading ? _sendOtp : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _brand,
-                    disabledBackgroundColor: const Color(0xFFD1D5DB),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              Consumer(builder: (context, ref, child) {
+                final authState = ref.watch(authProvider);
+                if (authState.error != null) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      authState.error!,
+                      style: const TextStyle(color: Colors.red, fontSize: 13),
                     ),
-                  ),
-                  child: _loading
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2),
-                        )
-                      : const Text(
-                          'Send OTP',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                  );
+                }
+                return const SizedBox.shrink();
+              }), const SizedBox(height: 28),
+
+              Consumer(builder: (context, ref, child) {
+                final isLoading = ref.watch(authProvider).isLoading;
+                return SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: _isValid && !isLoading ? _sendOtp : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _brand,
+                      disabledBackgroundColor: const Color(0xFFBBB6CC),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: isLoading
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Text(
+                            'Continue',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                ),
-              ),
+                  ),
+                );
+              }),
               const SizedBox(height: 14),
               Center(
                 child: GestureDetector(

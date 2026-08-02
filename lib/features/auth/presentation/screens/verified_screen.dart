@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'complete_profile_screen.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/routes/route_names.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _arcColor = Color(0xFF5A2FCC);
@@ -97,10 +98,7 @@ class VerifiedScreen extends StatelessWidget {
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const CompleteProfileScreen()),
-                      ),
+                      onPressed: () => context.go(RouteNames.completeProfile),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         elevation: 0,

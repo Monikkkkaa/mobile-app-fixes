@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../core/network/api_client.dart';
-import '../core/services/auth_service.dart';
-import 'dashboard_screen.dart';
-import 'verified_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/routes/route_names.dart';
+import '../provider/auth_provider.dart';
 
 const _brand = Color(0xFF4B1FBF);
 
-class OtpScreen extends StatefulWidget {
+class OtpScreen extends ConsumerStatefulWidget {
   final String phoneNumber;
   final bool isEmail;
   final bool fromInvite;
@@ -19,16 +19,14 @@ class OtpScreen extends StatefulWidget {
   });
 
   @override
-  State<OtpScreen> createState() => _OtpScreenState();
+  ConsumerState<OtpScreen> createState() => _OtpScreenState();
 }
 
-class _OtpScreenState extends State<OtpScreen> {
+class _OtpScreenState extends ConsumerState<OtpScreen> {
   final List<String> _digits = List.filled(6, '');
   int _activeIndex = 0;
   int _secondsLeft = 30;
   Timer? _timer;
-  bool _loading = false;
-  String? _error;
 
   @override
   void initState() {
@@ -211,13 +209,19 @@ class _OtpScreenState extends State<OtpScreen> {
                       ),
                     ),
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      _error!,
-                      style: const TextStyle(color: Colors.red, fontSize: 13),
-                    ),
-                  ],
+                  Consumer(builder: (context, ref, child) {
+                    final authState = ref.watch(authProvider);
+                    if (authState.error != null) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          authState.error!,
+                          style: const TextStyle(color: Colors.red, fontSize: 13),
+                        ),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }),
                 ],
               ),
             ),
@@ -230,81 +234,67 @@ class _OtpScreenState extends State<OtpScreen> {
             // Verify button
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: _isComplete && !_loading
-                      ? () async {
-                          final navigator = Navigator.of(context);
-                          setState(() {
-                            _loading = true;
-                            _error = null;
-                          });
-                          try {
-                            await AuthService.instance.verifyOtp(
-                              _digits.join(),
-                            );
-                            if (!mounted) return;
-                            navigator.pushAndRemoveUntil(
-                              MaterialPageRoute(
-                                builder: (_) => widget.fromInvite
-                                    ? VerifiedScreen(
-                                        name: AuthService.instance.userName,
-                                      )
-                                    : DashboardScreen(
-                                        userName: AuthService.instance.userName,
-                                      ),
-                              ),
-                              (_) => false,
-                            );
-                          } on ApiException catch (e) {
-                            setState(() => _error = e.message);
-                          } catch (e) {
-                            setState(() => _error = e.toString());
-                          } finally {
-                            if (mounted) setState(() => _loading = false);
-                          }
-                        }
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _brand,
-                    disabledBackgroundColor: const Color(0xFFBBB6CC),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: _loading
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Verify',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                            SizedBox(width: 8),
-                            Icon(
-                              Icons.arrow_forward,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ],
+              child: Consumer(builder: (context, ref, child) {
+                  final isLoading = ref.watch(authProvider).isLoading;
+                  return SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: _isComplete && !isLoading
+                          ? () async {
+                              final success = await ref
+                                  .read(authProvider.notifier)
+                                  .verifyOtp(_digits.join());
+                              if (!mounted) return;
+                              if (success) {
+                                if (widget.fromInvite) {
+                                  context.go(RouteNames.verified);
+                                } else {
+                                  // Temporary route until dashboard is moved to GoRouter
+                                  context.go(RouteNames.dashboard);
+                                }
+                              }
+                            }
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _brand,
+                        disabledBackgroundColor: const Color(0xFFBBB6CC),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                ),
-              ),
+                      ),
+                      child: isLoading
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'Verify',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(width: 8),
+                                Icon(
+                                  Icons.arrow_forward,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                              ],
+                            ),
+                    ),
+                  );
+                }),
             ),
           ],
         ),

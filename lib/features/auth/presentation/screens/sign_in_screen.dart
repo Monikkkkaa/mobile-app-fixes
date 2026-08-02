@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../core/network/api_client.dart';
-import '../core/services/auth_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/routes/route_names.dart';
+import '../provider/auth_provider.dart';
 import 'email_screen.dart';
 import 'otp_screen.dart';
 
 const _brand = Color(0xFF4B1FBF);
 const _arcColor = Color(0xFF5A2FCC);
 
-class SignInScreen extends StatefulWidget {
+class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
 
   @override
-  State<SignInScreen> createState() => _SignInScreenState();
+  ConsumerState<SignInScreen> createState() => _SignInScreenState();
 }
 
-class _SignInScreenState extends State<SignInScreen> {
+class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _controller = TextEditingController();
-  bool _loading = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -30,23 +30,13 @@ class _SignInScreenState extends State<SignInScreen> {
     final value = _controller.text.trim();
     if (value.isEmpty) return;
     FocusScope.of(context).unfocus();
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      await AuthService.instance.sendOtp('+91$value');
-      if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => OtpScreen(phoneNumber: value)),
-      );
-    } on ApiException catch (e) {
-      setState(() => _error = e.message);
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    
+    final success = await ref.read(authProvider.notifier).sendOtp('+91$value', 'mobile');
+    
+    if (!mounted) return;
+    
+    if (success) {
+      context.push(RouteNames.otp, extra: value);
     }
   }
 
@@ -187,59 +177,70 @@ class _SignInScreenState extends State<SignInScreen> {
                           LengthLimitingTextInputFormatter(10),
                         ],
                       ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          _error!,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 54,
-                        child: ElevatedButton(
-                          onPressed: _loading ? null : _sendCode,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _brand,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: _loading
-                              ? const SizedBox(
-                                  height: 22,
-                                  width: 22,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
+                      // Status messages or Loading UI handling based on Riverpod state
+                      Consumer(builder: (context, ref, child) {
+                        final authState = ref.watch(authProvider);
+                        
+                        if (authState.error != null) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.error_outline,
+                                    size: 16, color: Color(0xFFE53935)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    authState.error!,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFFE53935),
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
-                                )
-                              : const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      'Send code',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    SizedBox(width: 8),
-                                    Icon(
-                                      Icons.arrow_forward,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ],
                                 ),
-                        ),
-                      ),
+                              ],
+                            ),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      }),
+                      const SizedBox(height: 24),
+                      // Verify button
+                      Consumer(builder: (context, ref, child) {
+                        final isLoading = ref.watch(authProvider).isLoading;
+                        return SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: ElevatedButton(
+                            onPressed: isLoading ? null : _sendCode,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _brand,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: isLoading
+                                ? const SizedBox(
+                                    height: 24,
+                                    width: 24,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Send verification code',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                          ),
+                        );
+                      }),
                       const SizedBox(height: 14),
                       Center(
                         child: GestureDetector(
