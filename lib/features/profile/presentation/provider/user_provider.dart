@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/dio_client.dart';
-import '../../data/repository/user_repository.dart';
+import '../../domain/repository/user_repository.dart';
+import '../../data/repository/user_repository_impl.dart';
+import '../../../../core/utils/error_handler.dart';
 
 final userRepositoryProvider = Provider<UserRepository>((ref) {
   final dio = ref.watch(dioProvider);
@@ -34,7 +36,7 @@ class UserNotifier extends StateNotifier<UserState> {
       final data = await _repository.getProfile();
       state = state.copyWith(isLoading: false, profile: data);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(isLoading: false, error: ErrorHandler.getMessage(e));
     }
   }
 
@@ -45,7 +47,7 @@ class UserNotifier extends StateNotifier<UserState> {
       state = state.copyWith(isLoading: false, profile: updated);
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(isLoading: false, error: ErrorHandler.getMessage(e));
       return false;
     }
   }

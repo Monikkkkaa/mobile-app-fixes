@@ -156,6 +156,13 @@ class WearablesService {
     }
   }
 
+  Future<void> disconnect() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_enabledKey);
+    await prefs.remove(_permissionAskedKey);
+    await prefs.remove(_lastSyncKey);
+  }
+
   Future<WearableConnectResult> requestPermissionsAndInitialSync() async {
     final prefs = await SharedPreferences.getInstance();
 

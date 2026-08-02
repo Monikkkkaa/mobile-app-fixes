@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/routes/route_names.dart';
-import '../../../../screens/dashboard_screen.dart';
 import '../provider/auth_provider.dart';
 
 const _brand = Color(0xFF4B1FBF);
@@ -175,12 +174,7 @@ class WelcomeScreen extends ConsumerWidget {
                     child: ElevatedButton(
                       onPressed: () {
                         // Temp navigation to DashboardScreen
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => DashboardScreen(userName: userName),
-                          ),
-                        );
+                        context.go(RouteNames.dashboard);
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,

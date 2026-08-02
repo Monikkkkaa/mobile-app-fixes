@@ -6,6 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../profile/presentation/provider/user_provider.dart';
+import '../../../../core/utils/error_handler.dart';
 
 const _brand = Color(0xFF4B1FBF);
 
@@ -298,7 +299,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = ErrorHandler.getMessage(e);
         _fetching = false;
       });
     }

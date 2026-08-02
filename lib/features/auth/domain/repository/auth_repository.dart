@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart';
+
 
 abstract class AuthRepository {
   Future<Map<String, dynamic>> sendOtp(String identifier, String identifierType);
@@ -7,4 +7,6 @@ abstract class AuthRepository {
     required String preAuthSessionId,
     required String deviceId,
   });
+  Future<Map<String, dynamic>> refreshToken(String refreshToken);
+  Future<void> logout(String? accessToken);
 }

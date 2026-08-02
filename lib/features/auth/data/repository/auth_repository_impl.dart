@@ -50,4 +50,27 @@ class AuthRepositoryImpl implements AuthRepository {
       expiresAt: expiresAt,
     );
   }
+
+  @override
+  Future<Map<String, dynamic>> refreshToken(String refreshToken) async {
+    final response = await _dio.post(
+      '/api/v1/refresh',
+      data: {'refresh_token': refreshToken},
+    );
+    return response.data;
+  }
+
+  @override
+  Future<void> logout(String? accessToken) async {
+    if (accessToken != null && accessToken.isNotEmpty) {
+      try {
+        await _dio.post(
+          '/api/v1/auth/user/logout',
+          options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+        );
+      } catch (e) {
+        // Swallow network errors on logout
+      }
+    }
+  }
 }

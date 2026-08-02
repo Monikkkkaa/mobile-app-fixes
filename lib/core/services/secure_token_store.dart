@@ -16,6 +16,8 @@ class SecureTokenStore {
   SecureTokenStore._();
   static final instance = SecureTokenStore._();
 
+  String? inMemoryToken;
+
   static const _storage = FlutterSecureStorage();
   static const _accessTokenKey = 'auth.access_token';
   static const _refreshTokenKey = 'auth.refresh_token';
@@ -27,6 +29,7 @@ class SecureTokenStore {
     required DateTime? expiresAt,
   }) async {
     if (accessToken != null && accessToken.isNotEmpty) {
+      inMemoryToken = accessToken;
       await _storage.write(key: _accessTokenKey, value: accessToken);
     }
     if (refreshToken != null && refreshToken.isNotEmpty) {
@@ -42,14 +45,17 @@ class SecureTokenStore {
 
   Future<StoredSession> read() async {
     final expiresAtRaw = await _storage.read(key: _expiresAtKey);
+    final accessToken = await _storage.read(key: _accessTokenKey);
+    inMemoryToken = accessToken;
     return StoredSession(
-      accessToken: await _storage.read(key: _accessTokenKey),
+      accessToken: accessToken,
       refreshToken: await _storage.read(key: _refreshTokenKey),
       expiresAt: DateTime.tryParse(expiresAtRaw ?? ''),
     );
   }
 
   Future<void> clear() async {
+    inMemoryToken = null;
     await _storage.delete(key: _accessTokenKey);
     await _storage.delete(key: _refreshTokenKey);
     await _storage.delete(key: _expiresAtKey);

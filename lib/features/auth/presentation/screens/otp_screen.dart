@@ -217,6 +217,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         child: Text(
                           authState.error!,
                           style: const TextStyle(color: Colors.red, fontSize: 13),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       );
                     }

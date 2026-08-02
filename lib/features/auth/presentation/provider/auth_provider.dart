@@ -1,10 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/services/secure_token_store.dart';
 import '../../data/repository/auth_repository_impl.dart';
 import '../../domain/repository/auth_repository.dart';
 
-final authRepositoryProvider = Provider<AuthRepository>((ref) {
+final Provider<AuthRepository> authRepositoryProvider = Provider<AuthRepository>((ref) {
   final dio = ref.watch(dioProvider);
   return AuthRepositoryImpl(dio);
 });
@@ -80,23 +81,79 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = AuthState(isInitialized: true); // Reset state completely
   }
 
+  Future<bool>? _refreshInFlight;
+
   // Refreshes the token and updates memory + secure storage.
-  // Returns true if successful.
-  Future<bool> refreshToken() async {
-    // Basic implementation placeholder - you should call your actual refresh API here
-    // For now we'll just clear session if this fails.
-    if (state.refreshToken == null) {
+  // Returns true if successful. Uses a mutex to prevent parallel refresh calls.
+  Future<bool> refreshToken() {
+    return _refreshInFlight ??= _performRefresh().whenComplete(() {
+      _refreshInFlight = null;
+    });
+  }
+
+  Future<bool> _performRefresh() async {
+    final currentRefresh = state.refreshToken;
+    if (currentRefresh == null || currentRefresh.isEmpty) {
       await logout();
       return false;
     }
     
     try {
-      // TODO: Replace with actual backend call when refresh endpoint is available
-      // Example: final response = await _repository.refreshToken(state.refreshToken!);
-      // For now, since we don't have the API, we assume failure so it logs out.
-      await logout();
-      return false;
+      final res = await _repository.refreshToken(currentRefresh);
+      
+      final newAccessToken = res['access_token'] as String?;
+      final newRefreshToken = res['refresh_token'] as String? ?? currentRefresh;
+      final expiresAtStr = res['expires_at']?.toString();
+      DateTime? newExpiresAt;
+      if (expiresAtStr != null && expiresAtStr.isNotEmpty) {
+        newExpiresAt = DateTime.tryParse(expiresAtStr);
+      }
+
+      await SecureTokenStore.instance.save(
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken,
+        expiresAt: newExpiresAt,
+      );
+
+      state = state.copyWith(
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken,
+        expiresAt: newExpiresAt,
+      );
+      return true;
     } catch (e) {
+      // The wearables background isolate runs its own copy of services and
+      // may have rotated the token from under us. Re-read storage once before
+      // concluding the session is dead.
+      final stored = await SecureTokenStore.instance.read();
+      final rotated = stored.refreshToken;
+      if (rotated != null && rotated.isNotEmpty && rotated != currentRefresh) {
+        try {
+          final res = await _repository.refreshToken(rotated);
+          
+          final newAccessToken = res['access_token'] as String?;
+          final newRefreshToken = res['refresh_token'] as String? ?? rotated;
+          final expiresAtStr = res['expires_at']?.toString();
+          DateTime? newExpiresAt;
+          if (expiresAtStr != null && expiresAtStr.isNotEmpty) {
+            newExpiresAt = DateTime.tryParse(expiresAtStr);
+          }
+
+          await SecureTokenStore.instance.save(
+            accessToken: newAccessToken,
+            refreshToken: newRefreshToken,
+            expiresAt: newExpiresAt,
+          );
+
+          state = state.copyWith(
+            accessToken: newAccessToken,
+            refreshToken: newRefreshToken,
+            expiresAt: newExpiresAt,
+          );
+          return true;
+        } catch (_) {}
+      }
+
       await logout();
       return false;
     }
@@ -113,7 +170,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      String errorMessage = e.toString();
+      if (e is DioException) {
+        errorMessage = e.response?.data?['message']?.toString() ?? e.message ?? 'Network error occurred';
+      }
+      state = state.copyWith(isLoading: false, error: errorMessage);
       return false;
     }
   }
@@ -141,13 +202,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      String errorMessage = 'Invalid or expired OTP';
+      if (e is DioException) {
+        errorMessage = e.response?.data?['message']?.toString() ?? e.message ?? 'Invalid or expired OTP';
+      }
+      state = state.copyWith(isLoading: false, error: errorMessage);
       return false;
     }
   }
 }
 
-final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
+final StateNotifierProvider<AuthNotifier, AuthState> authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   final repository = ref.watch(authRepositoryProvider);
   return AuthNotifier(repository);
 });

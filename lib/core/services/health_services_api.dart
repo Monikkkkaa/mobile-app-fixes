@@ -179,7 +179,7 @@ class HealthServiceItem {
   final List<ServiceMediaItem> media;
   final String pricingType;
   final String scheduleType;
-  final bool requiresFasting;
+  final String locationName;
   final bool showPreferenceDate;
 
   const HealthServiceItem({
@@ -208,7 +208,7 @@ class HealthServiceItem {
     required this.media,
     required this.pricingType,
     required this.scheduleType,
-    required this.requiresFasting,
+    this.locationName = '',
     required this.showPreferenceDate,
   });
 
@@ -269,7 +269,7 @@ class HealthServiceItem {
       media: media,
       pricingType: _string(json['pricing_type']),
       scheduleType: _string(json['schedule_type']),
-      requiresFasting: json['requires_fasting'] == true,
+      locationName: json['location_name'] ?? '',
       showPreferenceDate: json['show_preference_date'] != false,
     );
   }
