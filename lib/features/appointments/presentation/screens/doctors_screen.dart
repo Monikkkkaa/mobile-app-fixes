@@ -23,21 +23,112 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
   int _selectedCategory = 0;
   int _selectedTab = 1;
 
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _sortCriteria = 'Name (A-Z)';
+
   final _categories = const [
-    'Cardiology',
-    'Neurology',
-    'Oncology',
-    'Pediatrics',
+    'All',
+    'Dentist',
+    'Gynecologist',
+    'Orthopedist',
+    'Physiotherapist',
+    'Ophthalmologist',
+    'Pediatrician',
+    'Dermatologist',
+    'Infertility Specialist',
+    'Cardiologist',
+    'Urologist',
+    'Psychiatrist',
+    'Dietitian',
+    'Pulmonologist',
+    'Neurologist',
+    'Neurosurgeon',
+    'Gastroenterologist',
+    'Bariatric Surgeon',
+    'Rheumatologist',
+    'Chiropractor',
   ];
 
   @override
   void initState() {
     super.initState();
     _selectedTab = widget.initialTab;
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
     Future.microtask(() {
       ref.read(doctorsProvider.notifier).fetchDoctors();
       ref.read(appointmentsProvider.notifier).fetchMyRequests();
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _showSortOptions() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Sort By',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _buildSortOption('Name (A-Z)'),
+              _buildSortOption('Name (Z-A)'),
+              _buildSortOption('Rating (High to Low)'),
+              _buildSortOption('Experience (High to Low)'),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSortOption(String title) {
+    return ListTile(
+      title: Text(title, style: TextStyle(
+        fontWeight: _sortCriteria == title ? FontWeight.bold : FontWeight.normal,
+        color: _sortCriteria == title ? const Color(0xFF4B1FBF) : Colors.black87,
+      )),
+      trailing: _sortCriteria == title 
+          ? const Icon(Icons.check, color: Color(0xFF4B1FBF)) 
+          : null,
+      onTap: () {
+        setState(() {
+          _sortCriteria = title;
+        });
+        Navigator.pop(context);
+      },
+    );
   }
 
   void _openProfile() {
@@ -51,7 +142,37 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
   @override
   Widget build(BuildContext context) {
     final docsState = ref.watch(doctorsProvider);
-    final doctors = docsState.doctors.map((d) => Doctor.fromJson(d)).toList();
+    var doctors = docsState.doctors.map((d) => Doctor.fromJson(d)).toList();
+
+    doctors = _selectedCategory == 0
+        ? doctors.toList()
+        : doctors.where((d) {
+            final cat = _categories[_selectedCategory];
+            return d.specialty.toLowerCase().contains(cat.toLowerCase());
+          }).toList();
+
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      doctors = doctors.where((d) {
+        return d.name.toLowerCase().contains(query) ||
+               d.specialty.toLowerCase().contains(query) ||
+               d.hospital.toLowerCase().contains(query);
+      }).toList();
+    }
+
+    if (_sortCriteria == 'Name (A-Z)') {
+      doctors.sort((a, b) => a.name.compareTo(b.name));
+    } else if (_sortCriteria == 'Name (Z-A)') {
+      doctors.sort((a, b) => b.name.compareTo(a.name));
+    } else if (_sortCriteria == 'Rating (High to Low)') {
+      doctors.sort((a, b) => b.rating.compareTo(a.rating));
+    } else if (_sortCriteria == 'Experience (High to Low)') {
+      int parseExp(String exp) {
+        final match = RegExp(r'\d+').firstMatch(exp);
+        return match != null ? int.parse(match.group(0)!) : 0;
+      }
+      doctors.sort((a, b) => parseExp(b.experience).compareTo(parseExp(a.experience)));
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8FB),
@@ -83,6 +204,20 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
                                         ),
                                       ),
                                     ),
+                                    GestureDetector(
+                                      onTap: () => setState(() => _selectedTab = 2),
+                                      behavior: HitTestBehavior.opaque,
+                                      child: const CircleAvatar(
+                                        radius: 20,
+                                        backgroundColor: Color(0xFFEDE9FF),
+                                        child: Icon(
+                                          Icons.event_note,
+                                          color: Color(0xFF4B1FBF),
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
                                     _ProfileIconButton(onTap: _openProfile),
                                   ],
                                 ),
@@ -98,7 +233,7 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
-                                    vertical: 12,
+                                    vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
                                     color: Colors.white,
@@ -115,19 +250,33 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
                                         size: 20,
                                       ),
                                       const SizedBox(width: 10),
-                                      const Expanded(
-                                        child: Text(
-                                          'Search doctors, specialties...',
-                                          style: TextStyle(
-                                            color: Color(0xFFD1D5DB),
-                                            fontSize: 14,
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _searchController,
+                                          style: const TextStyle(fontSize: 14),
+                                          decoration: const InputDecoration(
+                                            hintText: 'Search doctors, specialties...',
+                                            hintStyle: TextStyle(
+                                              color: Color(0xFFD1D5DB),
+                                              fontSize: 14,
+                                            ),
+                                            border: InputBorder.none,
+                                            isDense: true,
+                                            contentPadding: EdgeInsets.symmetric(vertical: 12),
                                           ),
                                         ),
                                       ),
-                                      const Icon(
-                                        Icons.tune,
-                                        color: Color(0xFF9CA3AF),
-                                        size: 20,
+                                      GestureDetector(
+                                        onTap: _showSortOptions,
+                                        behavior: HitTestBehavior.opaque,
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(8.0),
+                                          child: Icon(
+                                            Icons.tune,
+                                            color: Color(0xFF9CA3AF),
+                                            size: 20,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),

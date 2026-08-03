@@ -23,15 +23,20 @@ class OtpScreen extends ConsumerStatefulWidget {
 }
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
-  final List<String> _digits = List.filled(6, '');
-  int _activeIndex = 0;
+  final TextEditingController _otpController = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
   int _secondsLeft = 30;
   Timer? _timer;
+  bool _isResending = false;
+  int _resendCount = 0;
 
   @override
   void initState() {
     super.initState();
     _startTimer();
+    _otpController.addListener(() {
+      setState(() {});
+    });
   }
 
   void _startTimer() {
@@ -49,31 +54,30 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _otpController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
-  void _onKey(String key) {
-    if (key == '<') {
-      // Backspace
-      if (_activeIndex > 0) {
-        setState(() {
-          _activeIndex--;
-          _digits[_activeIndex] = '';
-        });
-      } else if (_digits[0].isNotEmpty) {
-        setState(() => _digits[0] = '');
-      }
-    } else {
-      if (_activeIndex < 6) {
-        setState(() {
-          _digits[_activeIndex] = key;
-          if (_activeIndex < 5) _activeIndex++;
-        });
-      }
+  Future<void> _resendOtp() async {
+    if (_isResending || _resendCount >= 3) return;
+    setState(() => _isResending = true);
+    
+    final success = await ref.read(authProvider.notifier).sendOtp(
+      widget.phoneNumber, 
+      widget.isEmail ? 'email' : 'phone'
+    );
+    
+    if (mounted) {
+      setState(() {
+        _isResending = false;
+        if (success) {
+          _resendCount++;
+          _startTimer();
+        }
+      });
     }
   }
-
-  bool get _isComplete => _digits.every((d) => d.isNotEmpty);
 
   String get _timerText =>
       '${(_secondsLeft ~/ 60).toString().padLeft(1, '0')}:${(_secondsLeft % 60).toString().padLeft(2, '0')}';
@@ -140,35 +144,57 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   ),
                   const SizedBox(height: 32),
                   // OTP boxes
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(6, (i) {
-                      final filled = _digits[i].isNotEmpty;
-                      final active = i == _activeIndex;
-                      return Container(
-                        width: 52,
-                        height: 60,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: filled
-                              ? const Color(0xFFEDE9FA)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: active ? _brand : Colors.transparent,
-                            width: 1.5,
+                  Stack(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(6, (i) {
+                          final text = _otpController.text;
+                          final filled = i < text.length;
+                          final active = i == text.length || (i == 5 && text.length == 6);
+                          final digit = filled ? text[i] : '';
+                          return Container(
+                            width: 52,
+                            height: 60,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: filled
+                                  ? const Color(0xFFEDE9FA)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: active && _focusNode.hasFocus ? _brand : Colors.transparent,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              digit,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: _brand,
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: 0,
+                          child: TextField(
+                            controller: _otpController,
+                            focusNode: _focusNode,
+                            keyboardType: TextInputType.number,
+                            maxLength: 6,
+                            autofocus: true,
+                            decoration: const InputDecoration(
+                              counterText: '',
+                              border: InputBorder.none,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          _digits[i],
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: _brand,
-                          ),
-                        ),
-                      );
-                    }),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   // Resend timer
@@ -191,10 +217,21 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                 color: Color(0xFF1A1A2E),
                               ),
                             )
-                          else
+                          else if (_isResending)
+                            const WidgetSpan(
+                              child: SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: _brand,
+                                ),
+                              ),
+                            )
+                          else if (_resendCount < 3)
                             WidgetSpan(
                               child: GestureDetector(
-                                onTap: _startTimer,
+                                onTap: _resendOtp,
                                 child: const Text(
                                   'Resend code',
                                   style: TextStyle(
@@ -203,6 +240,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                     color: _brand,
                                   ),
                                 ),
+                              ),
+                            )
+                          else
+                            const TextSpan(
+                              text: 'Maximum attempts reached',
+                              style: TextStyle(
+                                color: Color(0xFFEF4444),
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                         ],
@@ -228,11 +273,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               ),
             ),
             const Spacer(),
-            // Custom numpad
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _Numpad(onKey: _onKey),
-            ),
             // Verify button
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
@@ -242,11 +282,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: _isComplete && !isLoading
+                      onPressed: _otpController.text.length == 6 && !isLoading
                           ? () async {
                               final success = await ref
                                   .read(authProvider.notifier)
-                                  .verifyOtp(_digits.join());
+                                  .verifyOtp(_otpController.text);
                               if (!mounted) return;
                               if (success) {
                                 if (widget.fromInvite) {
@@ -305,56 +345,4 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 }
 
-class _Numpad extends StatelessWidget {
-  final ValueChanged<String> onKey;
-  const _Numpad({required this.onKey});
 
-  @override
-  Widget build(BuildContext context) {
-    const keys = [
-      ['1', '2', '3'],
-      ['4', '5', '6'],
-      ['7', '8', '9'],
-      ['', '0', '<'],
-    ];
-    return Column(
-      children: keys.map((row) {
-        return Row(
-          children: row.map((k) {
-            if (k.isEmpty) return const Expanded(child: SizedBox());
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: GestureDetector(
-                  onTap: () => onKey(k),
-                  child: Container(
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    alignment: Alignment.center,
-                    child: k == '<'
-                        ? const Icon(
-                            Icons.chevron_left,
-                            size: 24,
-                            color: Color(0xFF1A1A2E),
-                          )
-                        : Text(
-                            k,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF1A1A2E),
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        );
-      }).toList(),
-    );
-  }
-}

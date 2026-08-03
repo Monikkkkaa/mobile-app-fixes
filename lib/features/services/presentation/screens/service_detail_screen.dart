@@ -73,7 +73,7 @@ class ServiceDetailScreen extends ConsumerWidget {
             ? category
             : _serviceTypeLabel(apiService.type);
         final displayBadge = apiService?.displayPrice ?? badge;
-        final displayHero = apiService?.tagline.isNotEmpty == true
+        final displayTagline = apiService?.tagline.isNotEmpty == true
             ? apiService!.tagline
             : heroLabel;
         final displayPrice = apiService?.displayPrice ?? priceLabel;
@@ -92,9 +92,6 @@ class ServiceDetailScreen extends ConsumerWidget {
             apiService?.preparationInstructions.isNotEmpty == true
             ? apiService!.preparationInstructions
             : preparationInstructions;
-        final displayImageUrl = apiService?.imageUrl.isNotEmpty == true
-            ? apiService!.imageUrl
-            : imageUrl;
         final displayMedia = apiService?.media.isNotEmpty == true
             ? apiService!.media
             : media;
@@ -110,33 +107,25 @@ class ServiceDetailScreen extends ConsumerWidget {
             children: [
               CustomScrollView(
                 slivers: [
+                  const SliverToBoxAdapter(child: SizedBox(height: 64)),
                   SliverToBoxAdapter(
-                    child: _HeroHeader(
-                      heroLabel: displayHero,
-                      imageUrl: displayImageUrl,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Transform.translate(
-                      offset: const Offset(0, -26),
-                      child: _DetailPanel(
-                        title: displayTitle,
-                        subtitle: displaySubtitle,
-                        category: displayCategory,
-                        badge: displayBadge,
-                        icon: icon,
-                        color: color,
-                        tint: tint,
-                        priceLabel: displayPrice,
-                        durationLabel: displayDuration,
-                        description: displayDescription,
-                        highlights: displayHighlights,
-                        deliveryModes: displayDeliveryModes,
-                        preparationInstructions: displayPrep,
-                        providers: providers,
-                        locationName: apiService?.locationName ?? '',
-                        media: displayMedia,
-                      ),
+                    child: _DetailPanel(
+                      title: displayTitle,
+                      subtitle: displaySubtitle,
+                      tagline: displayTagline,
+                      category: displayCategory,
+                      icon: icon,
+                      color: color,
+                      tint: tint,
+                      priceLabel: displayPrice,
+                      durationLabel: displayDuration,
+                      description: displayDescription,
+                      highlights: displayHighlights,
+                      deliveryModes: displayDeliveryModes,
+                      preparationInstructions: displayPrep,
+                      providers: providers,
+                      locationName: apiService?.locationName ?? '',
+                      media: displayMedia,
                     ),
                   ),
                   const SliverToBoxAdapter(child: SizedBox(height: 92)),
@@ -197,71 +186,11 @@ class ServiceDetailScreen extends ConsumerWidget {
     );
   }
 }
-
-class _HeroHeader extends StatelessWidget {
-  final String heroLabel;
-  final String imageUrl;
-
-  const _HeroHeader({required this.heroLabel, required this.imageUrl});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 210,
-      width: double.infinity,
-      child: ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (imageUrl.isNotEmpty)
-              Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                    CustomPaint(painter: _PatternPainter()),
-              )
-            else
-              CustomPaint(painter: _PatternPainter()),
-            Container(color: Colors.white.withValues(alpha: 0.14)),
-            SafeArea(
-              child: Center(
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 220),
-                  margin: const EdgeInsets.only(top: 18),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    heroLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _brand,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _DetailPanel extends StatelessWidget {
   final String title;
   final String subtitle;
+  final String tagline;
   final String category;
-  final String badge;
   final IconData icon;
   final Color color;
   final Color tint;
@@ -278,8 +207,8 @@ class _DetailPanel extends StatelessWidget {
   const _DetailPanel({
     required this.title,
     required this.subtitle,
+    required this.tagline,
     required this.category,
-    required this.badge,
     required this.icon,
     required this.color,
     required this.tint,
@@ -305,10 +234,6 @@ class _DetailPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Transform.translate(
-            offset: const Offset(0, -10),
-            child: _TopLabel(text: badge),
-          ),
           _CategoryBadge(text: category, icon: icon, color: color, tint: tint),
           const SizedBox(height: 10),
           Text(
@@ -320,6 +245,18 @@ class _DetailPanel extends StatelessWidget {
               height: 1.08,
             ),
           ),
+          if (tagline.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              tagline,
+              style: const TextStyle(
+                color: _brand,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'monospace',
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           Text(
             subtitle,
@@ -1120,32 +1057,6 @@ class _CategoryBadge extends StatelessWidget {
     );
   }
 }
-
-class _TopLabel extends StatelessWidget {
-  final String text;
-
-  const _TopLabel({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFF15915D),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text == 'Arranged for you' ? 'Recommended for you' : text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
-}
-
 class _CheckRow extends StatelessWidget {
   final String text;
 
