@@ -41,7 +41,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   void _openEditProfile() {
-    context.pushNamed(RouteNames.completeProfile).then((_) {
+    context.push(RouteNames.completeProfile).then((_) {
       if (mounted) {
         ref.read(userProvider.notifier).fetchProfile();
       }

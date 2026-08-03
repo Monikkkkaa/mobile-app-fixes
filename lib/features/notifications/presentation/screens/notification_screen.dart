@@ -21,7 +21,7 @@ class NotificationScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppTopBar(
-        showBackButton: false,
+        showBackButton: true,
         title: Row(
           children: [
             const Text(

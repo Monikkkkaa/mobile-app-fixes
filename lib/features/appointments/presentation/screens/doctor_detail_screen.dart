@@ -904,7 +904,7 @@ class _BottomCta extends StatelessWidget {
         width: double.infinity,
         child: ElevatedButton.icon(
           onPressed: () {
-            context.pushNamed(
+            context.push(
               RouteNames.doctorAppointmentRequest,
               extra: doctor.toJson(),
             );

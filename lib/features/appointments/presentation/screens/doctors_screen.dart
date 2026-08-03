@@ -133,7 +133,7 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
   }
 
   void _openProfile() {
-    context.pushNamed(RouteNames.menu);
+    context.push(RouteNames.menu);
   }
 
   void _fetchDoctors() {
@@ -374,7 +374,7 @@ class _DoctorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        context.pushNamed(
+        context.push(
           RouteNames.doctorDetail,
           extra: {
             'doctorId': doctor.doctorUserId,
@@ -540,7 +540,7 @@ class _DoctorCard extends StatelessWidget {
                   height: 36,
                   child: ElevatedButton(
                     onPressed: () {
-                      context.pushNamed(RouteNames.doctorAppointmentRequest, extra: doctor.toJson());
+                      context.push(RouteNames.doctorAppointmentRequest, extra: doctor.toJson());
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _brand,
@@ -1314,7 +1314,7 @@ class _RequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        context.pushNamed(
+        context.push(
           RouteNames.appointmentDetail,
           extra: {
             'requestId': request.id,

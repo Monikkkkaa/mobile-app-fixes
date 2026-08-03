@@ -318,19 +318,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Future<void> _openWearables(BuildContext context) async {
-    await context.pushNamed(RouteNames.wearables);
+    await context.push(RouteNames.wearables);
     await _loadVitals();
   }
 
   void _openServices(BuildContext context) {
-    context.pushNamed(RouteNames.services);
+    context.push(RouteNames.services);
   }
 
   void _openService(HealthServiceItem service) {
     final visual = _visualForServiceType(service.type);
-    context.pushNamed(
+    context.push(
       RouteNames.serviceDetail,
-      pathParameters: {'id': service.id},
       extra: {
         'serviceId': service.id,
         'title': service.title.isEmpty ? 'Health service' : service.title,
