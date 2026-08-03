@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/services/auth_service.dart';
 import '../provider/user_provider.dart';
@@ -13,10 +14,7 @@ class ProfileDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color(0xFFF8F8FB),
-      body: SafeArea(child: ProfileScreen(showBackButton: true)),
-    );
+    return const ProfileScreen(showBackButton: true);
   }
 }
 
@@ -226,45 +224,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
     }
 
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-            child: Column(
-              children: [
-                Row(
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F8FB),
+      appBar: AppTopBar(
+        titleText: 'My Profile',
+        showBackButton: widget.showBackButton,
+        actions: [
+          IconButton(
+            onPressed: _openEditProfile,
+            icon: const Icon(Icons.edit_outlined, color: _brand, size: 18),
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFFEDE9FF),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                child: Column(
                   children: [
-                    if (widget.showBackButton)
-                      IconButton(
-                        onPressed: () => Navigator.maybePop(context),
-                        icon: const Icon(Icons.chevron_left, color: Color(0xFF1A1A2E)),
-                      )
-                    else
-                      const SizedBox(width: 48),
-                    const Expanded(
-                      child: Text(
-                        'My Profile',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1A1A2E),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _openEditProfile,
-                      icon: const Icon(Icons.edit_outlined, color: _brand, size: 18),
-                      style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xFFEDE9FF),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
+                    const SizedBox(height: 20),
                 _ProfileAvatar(profile: _profile),
                 const SizedBox(height: 12),
                 Text(
@@ -362,6 +349,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
+    ),
+      ),
     );
   }
 }

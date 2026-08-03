@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/models/care_manager.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/services/auth_service.dart';
@@ -66,12 +67,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   
   Map<String, dynamic> get _profile => ref.read(dashboardProvider).profile;
   
-  String get _displayName => _firstNonEmpty([
-        _profile['name'],
-        _profile['full_name'],
-        '${_string(_profile['f_name'])} ${_string(_profile['l_name'])}'.trim(),
-        widget.userName,
-      ]);
+  String get _displayName {
+    final raw = _firstNonEmpty([
+      _profile['name'],
+      _profile['full_name'],
+      '${_string(_profile['f_name'])} ${_string(_profile['l_name'])}'.trim(),
+      widget.userName,
+    ]);
+    return _capitalizeWords(raw);
+  }
+
+  String _capitalizeWords(String input) {
+    if (input.isEmpty) return input;
+    return input.split(RegExp(r'\s+')).map((word) {
+      if (word.isEmpty) return word;
+      return word[0].toUpperCase() + word.substring(1).toLowerCase();
+    }).join(' ');
+  }
   CareManager get _careManager => CareManager.fromProfile(_profile);
   List<HealthServiceItem> get _featuredServices {
     final services = ref.read(dashboardProvider).services;
@@ -161,7 +173,66 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F4FA),
+      appBar: AppTopBar(
+        height: 74,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text(
+              'Hello,',
+              style: TextStyle(fontSize: 12, color: Color(0xFF8A8798), fontWeight: FontWeight.w600),
+            ),
+            Text(
+              _displayName,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1A1A2E), height: 1.05),
+            ),
+          ],
+        ),
+        actions: [
+          Stack(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF1A1A2E), size: 24),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const NotificationScreen()),
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+              Positioned(
+                top: 8,
+                right: 9,
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 2),
+          GestureDetector(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfileDetailScreen()),
+            ),
+            child: CircleAvatar(
+              radius: 19,
+              backgroundColor: const Color(0xFFEBE6FF),
+              backgroundImage: AuthService.instance.profilePhotoUrl(_profile) == null ? null : NetworkImage(AuthService.instance.profilePhotoUrl(_profile)!),
+              child: AuthService.instance.profilePhotoUrl(_profile) != null
+                  ? null
+                  : Text(
+                      _getInitials(_displayName),
+                      style: const TextStyle(color: Color(0xFF4B1FBF), fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             Expanded(
@@ -170,11 +241,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Header(
-                      userName: _displayName,
-                      profile: _profile,
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 4),
                     _CareManagerStrip(manager: _careManager),
                     const SizedBox(height: 18),
                     _CuratedHeader(onBrowseAll: () => _openServices(context)),
@@ -289,81 +356,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       },
     );
   }
-}
 
-class _Header extends StatelessWidget {
-  final String userName;
-  final Map<String, dynamic> profile;
-  const _Header({required this.userName, required this.profile});
-
-  String get _initials {
-    final parts = userName.trim().split(' ');
+  String _getInitials(String name) {
+    final parts = name.trim().split(' ');
     if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return userName.isNotEmpty ? userName[0].toUpperCase() : 'U';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final photoUrl = AuthService.instance.profilePhotoUrl(profile);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Good morning,',
-                style: TextStyle(fontSize: 12, color: Color(0xFF8A8798), fontWeight: FontWeight.w600),
-              ),
-              Text(
-                userName,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1A1A2E), height: 1.05),
-              ),
-            ],
-          ),
-        ),
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF1A1A2E), size: 24),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const NotificationScreen()),
-              ),
-              visualDensity: VisualDensity.compact,
-            ),
-            Positioned(
-              top: 8,
-              right: 9,
-              child: Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(width: 2),
-        GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ProfileDetailScreen()),
-          ),
-          child: CircleAvatar(
-            radius: 19,
-            backgroundColor: _brandLight,
-            backgroundImage: photoUrl == null ? null : NetworkImage(photoUrl),
-            child: photoUrl != null
-                ? null
-                : Text(
-                    _initials,
-                    style: const TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-          ),
-        ),
-      ],
-    );
+    return name.isNotEmpty ? name[0].toUpperCase() : 'U';
   }
 }
 
@@ -1641,16 +1638,13 @@ class ComingSoonChatScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F4FA),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFF5F4FA),
-        elevation: 0,
-        foregroundColor: const Color(0xFF1A1A2E),
-        title: const Text(
-          'Chat',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
+      appBar: const AppTopBar(
+        titleText: 'Chat',
+        showBackButton: true,
       ),
-      body: const Center(
+      body: const SafeArea(
+        top: false,
+        child: Center(
         child: Text(
           'Coming Soon...',
           style: TextStyle(
@@ -1658,6 +1652,7 @@ class ComingSoonChatScreen extends StatelessWidget {
             fontSize: 24,
             fontWeight: FontWeight.w900,
           ),
+        ),
         ),
       ),
     );

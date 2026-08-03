@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/health_services_api.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../provider/services_provider.dart';
 import 'service_detail_screen.dart';
 import 'service_requests_screen.dart';
@@ -24,6 +25,8 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
   int _categoryIndex = 0;
   bool _loading = true;
   String _error = '';
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   List<HealthServiceItem> _apiServices = [];
   List<ServiceRequestItem> _requests = [];
 
@@ -43,11 +46,22 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _loadServices();
       ref.read(serviceRequestsProvider.notifier).fetchRequests();
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadServices() async {
@@ -60,7 +74,14 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
   }
 
   List<_Service> get _visibleServices {
-    return _apiServices.map(_Service.fromApi).toList();
+    var services = _apiServices.map(_Service.fromApi).toList();
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      services = services.where((s) => 
+        s.title.toLowerCase().contains(query) || 
+        s.category.toLowerCase().contains(query)).toList();
+    }
+    return services;
   }
 
   void _openService(_Service service) {
@@ -133,18 +154,54 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
 
     return Scaffold(
       backgroundColor: _bg,
+      appBar: const AppTopBar(
+        showBackButton: false,
+        titleText: 'Services',
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             Expanded(
               child: CustomScrollView(
                 slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.search, color: Color(0xFF9CA3AF), size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: _searchController,
+                                style: const TextStyle(fontSize: 14),
+                                decoration: const InputDecoration(
+                                  hintText: 'Search services, categories...',
+                                  hintStyle: TextStyle(color: Color(0xFFD1D5DB), fontSize: 14),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(vertical: 12),
+                                ),
+                              ),
+                            ),
+                            const Icon(Icons.tune, color: Color(0xFF9CA3AF), size: 20),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 46, 0, 24),
+                    padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate.fixed([
-                        const _Header(),
-                        const SizedBox(height: 28),
                         _CategoryBar(
                           categories: _categories,
                           selectedIndex: _categoryIndex,
@@ -154,7 +211,10 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
                           },
                         ),
                         const SizedBox(height: 32),
-                        const _SectionTitle('Featured & recommended'),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20),
+                          child: _SectionTitle('Featured & recommended'),
+                        ),
                         const SizedBox(height: 18),
                         if (_loading)
                           const _LoadingPanel()
@@ -165,7 +225,7 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
                             height: 340,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.only(right: 20),
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
                               itemCount:
                                   (featured.isEmpty
                                           ? _visibleServices
@@ -191,7 +251,7 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
                             _error.isEmpty &&
                             _requests.isNotEmpty) ...[
                           Padding(
-                            padding: const EdgeInsets.only(right: 20),
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
                             child: Row(
                               children: [
                                 const Expanded(
@@ -215,7 +275,7 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
                             height: 220,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.only(right: 20),
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
                               itemCount: _requests.take(5).length,
                               separatorBuilder: (context, index) =>
                                   const SizedBox(width: 12),
@@ -275,62 +335,6 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (Navigator.canPop(context))
-            Padding(
-              padding: const EdgeInsets.only(right: 12, top: 4),
-              child: IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.chevron_left, color: _ink, size: 32),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-            ),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Services',
-                  style: TextStyle(
-                    color: _ink,
-                    fontSize: 42,
-                    fontWeight: FontWeight.w900,
-                    height: 1,
-                  ),
-                ),
-                SizedBox(height: 10),
-                Text(
-                  'Curated, concierge-arranged care',
-                  style: TextStyle(
-                    color: _muted,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.search, color: Color(0xFF5F5B6E), size: 30),
-            tooltip: 'Search',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _CategoryBar extends StatelessWidget {
   final List<_ServiceCategory> categories;
   final int selectedIndex;
@@ -345,39 +349,33 @@ class _CategoryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: 40,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(right: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: categories.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 12),
+        separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final selected = selectedIndex == index;
           return GestureDetector(
             onTap: () => onSelected(index),
             behavior: HitTestBehavior.opaque,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              constraints: const BoxConstraints(minWidth: 76),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
-                color: selected ? _ink : Colors.white,
-                borderRadius: BorderRadius.circular(26),
+                color: selected ? _brand : Colors.white,
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: selected ? _ink : const Color(0xFFE8E5EF),
-                  width: 1.2,
+                  color: selected ? _brand : const Color(0xFFE5E7EB),
                 ),
               ),
               child: Text(
                 categories[index].label,
-                maxLines: 2,
-                textAlign: TextAlign.center,
                 style: TextStyle(
                   color: selected ? Colors.white : _muted,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  height: 1.05,
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w600,
                 ),
               ),
             ),

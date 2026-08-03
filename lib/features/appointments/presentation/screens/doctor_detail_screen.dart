@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/routes/route_names.dart';
 import '../provider/doctors_provider.dart';
@@ -88,6 +89,10 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen>
 
     return Scaffold(
       backgroundColor: _bg,
+      appBar: const AppTopBar(
+        titleText: 'Doctor Profile',
+        showBackButton: true,
+      ),
       body: Column(
         children: [
           // ── Header (sliver-style) ────────────────────────────────────────
@@ -174,31 +179,13 @@ class _Header extends StatelessWidget {
         ),
       ),
       child: SafeArea(
+        top: false,
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // back row
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 17, color: Colors.white),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  ),
-                  const Spacer(),
-                  const Text(
-                    'Doctor Profile',
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                  const Spacer(),
-                  const SizedBox(width: 32),
-                ],
-              ),
-              const SizedBox(height: 12),
               // doctor row
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

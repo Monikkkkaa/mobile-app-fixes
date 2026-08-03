@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 // ignore_for_file: unnecessary_null_comparison
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../provider/care_plan_provider.dart';
 import '../../../../core/network/api_client.dart';
 
@@ -69,31 +70,32 @@ class _CarePlanScreenState extends ConsumerState<CarePlanScreen> {
 
     return Scaffold(
       backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: _bg,
-        elevation: 0,
-        foregroundColor: const Color(0xFF1A1A2E),
-        title: const Text('Care Plan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+      appBar: const AppTopBar(
+        titleText: 'Care Plan',
+        showBackButton: true,
       ),
-      body: _loading && _plans.isEmpty
-          ? const Center(child: CircularProgressIndicator(color: _brand))
-          : _error != null
-              ? _ErrorState(message: _error, onRetry: _load)
-              : Column(
-                  children: [
-                    _TabBar(value: _tab, onChanged: (v) => setState(() => _tab = v)),
-                    Expanded(
-                      child: IndexedStack(
-                        index: _tab,
-                        children: [
-                          _TodayTab(actions: _today, onTap: _showCheckIn, onRefresh: _load),
-                          _PlansTab(plans: _plans),
-                          _ProgressTab(actions: _today, observations: _observations),
-                        ],
+      body: SafeArea(
+        top: false,
+        child: _loading && _plans.isEmpty
+            ? const Center(child: CircularProgressIndicator(color: _brand))
+            : _error != null
+                ? _ErrorState(message: _error, onRetry: _load)
+                : Column(
+                    children: [
+                      _TabBar(value: _tab, onChanged: (v) => setState(() => _tab = v)),
+                      Expanded(
+                        child: IndexedStack(
+                          index: _tab,
+                          children: [
+                            _TodayTab(actions: _today, onTap: _showCheckIn, onRefresh: _load),
+                            _PlansTab(plans: _plans),
+                            _ProgressTab(actions: _today, observations: _observations),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+      ),
     );
   }
 }

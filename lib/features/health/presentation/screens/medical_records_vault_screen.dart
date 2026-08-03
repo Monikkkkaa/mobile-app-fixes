@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../../../../core/config/app_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../profile/presentation/provider/user_provider.dart';
 import '../provider/medical_records_provider.dart';
 import '../../../../core/utils/error_handler.dart';
@@ -319,62 +320,48 @@ class _MedicalRecordsVaultScreenState extends ConsumerState<MedicalRecordsVaultS
     
     return Scaffold(
       backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _ink),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Medical Records Vault',
-          style: TextStyle(
-            color: _ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _line),
-        ),
+      appBar: AppTopBar(
+        titleText: 'Medical Records Vault',
+        showBackButton: true,
         actions: [
           if (!_loading)
             IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: _brand, size: 22),
+              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF1A1A2E), size: 24),
               tooltip: 'Refresh',
               onPressed: _loadProfile,
             ),
+          const SizedBox(width: 8),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: _brand))
-          : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error_outline_rounded, size: 48, color: Colors.redAccent),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Failed to load records: $_error',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: _muted),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: _loadProfile,
-                          style: FilledButton.styleFrom(backgroundColor: _brand),
-                          child: const Text('Try Again'),
-                        ),
-                      ],
+      body: SafeArea(
+        top: false,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(color: _brand))
+            : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline_rounded, size: 48, color: Colors.redAccent),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Failed to load records: $_error',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: _muted),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: _loadProfile,
+                            style: FilledButton.styleFrom(backgroundColor: _brand),
+                            child: const Text('Try Again'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                )
-              : RefreshIndicator(
+                  )
+                : RefreshIndicator(
                   color: _brand,
                   onRefresh: _loadProfile,
                   child: SingleChildScrollView(
@@ -474,6 +461,7 @@ class _MedicalRecordsVaultScreenState extends ConsumerState<MedicalRecordsVaultS
                     ),
                   ),
                 ),
+      ),
     );
   }
 

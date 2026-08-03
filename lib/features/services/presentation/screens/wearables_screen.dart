@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/models/care_manager.dart';
 import '../../../../core/services/wearables_service.dart';
 import '../../../profile/presentation/provider/user_provider.dart';
@@ -208,28 +209,46 @@ class _WearablesScreenState extends ConsumerState<WearablesScreen>
     final heartPoints = _heartPoints;
     return Scaffold(
       backgroundColor: _surface,
-      body: SafeArea(
-        child: Column(
+      appBar: AppTopBar(
+        showBackButton: true,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 20, 16),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _ink),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: _Header(
-                      subtitle: _subtitle,
-                      syncing: _syncing,
-                      onAction: _connected ? _syncNow : _connect,
-                    ),
-                  ),
-                ],
+            const Text(
+              'Wearables & Devices',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF1A1A2E),
               ),
             ),
+            if (_subtitle.isNotEmpty)
+              Text(
+                _subtitle,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+              ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: _syncing ? 'Syncing' : 'Sync vitals',
+            onPressed: _syncing ? null : (_connected ? _syncNow : _connect),
+            icon: _syncing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.watch_outlined, color: _brand, size: 24),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _syncNow,
@@ -384,62 +403,7 @@ class _HeartPoint {
   final double value;
 }
 
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.subtitle,
-    required this.syncing,
-    required this.onAction,
-  });
 
-  final String subtitle;
-  final bool syncing;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Vitals',
-                style: TextStyle(
-                  color: _ink,
-                  fontSize: 31,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          tooltip: syncing ? 'Syncing' : 'Sync vitals',
-          onPressed: syncing ? null : onAction,
-          icon: syncing
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.watch_outlined, color: _brand, size: 20),
-        ),
-      ],
-    );
-  }
-}
 
 class _InlineError extends StatelessWidget {
   const _InlineError({required this.message});

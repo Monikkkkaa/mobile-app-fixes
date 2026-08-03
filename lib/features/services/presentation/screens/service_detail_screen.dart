@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/services/health_services_api.dart';
@@ -103,11 +104,22 @@ class ServiceDetailScreen extends ConsumerWidget {
 
         return Scaffold(
           backgroundColor: _bg,
+          appBar: AppTopBar(
+            titleText: 'Service Details',
+            showBackButton: true,
+            actions: [
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.favorite_border, color: Color(0xFF1A1A2E), size: 24),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
           body: Stack(
             children: [
               CustomScrollView(
                 slivers: [
-                  const SliverToBoxAdapter(child: SizedBox(height: 64)),
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
                   SliverToBoxAdapter(
                     child: _DetailPanel(
                       title: displayTitle,
@@ -130,21 +142,6 @@ class ServiceDetailScreen extends ConsumerWidget {
                   ),
                   const SliverToBoxAdapter(child: SizedBox(height: 92)),
                 ],
-              ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                  child: Row(
-                    children: [
-                      _CircleButton(
-                        icon: Icons.chevron_left,
-                        onTap: () => Navigator.maybePop(context),
-                      ),
-                      const Spacer(),
-                      _CircleButton(icon: Icons.favorite_border, onTap: () {}),
-                    ],
-                  ),
-                ),
               ),
               Align(
                 alignment: Alignment.bottomCenter,

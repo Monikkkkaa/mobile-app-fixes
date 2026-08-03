@@ -173,44 +173,54 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RouteNames.profile,
-        builder: (context, state) => const ProfileDetailScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const ProfileDetailScreen()),
       ),
       GoRoute(
         path: RouteNames.notifications,
-        builder: (context, state) => const NotificationScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const NotificationScreen()),
       ),
       GoRoute(
         path: RouteNames.carePlan,
-        builder: (context, state) => const CarePlanScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const CarePlanScreen()),
       ),
       GoRoute(
         path: RouteNames.wearables,
-        builder: (context, state) => const WearablesScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const WearablesScreen()),
       ),
       GoRoute(
         path: RouteNames.medications,
-        builder: (context, state) => const MedicationsScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const MedicationsScreen()),
       ),
       GoRoute(
         path: RouteNames.medicalRecordsVault,
-        builder: (context, state) => const MedicalRecordsVaultScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const MedicalRecordsVaultScreen()),
       ),
       GoRoute(
         path: RouteNames.familyMembers,
-        builder: (context, state) => const FamilyMembersScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const FamilyMembersScreen()),
       ),
       GoRoute(
         path: RouteNames.aiHealthAnalysis,
-        builder: (context, state) => const AiHealthAnalysisScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const AiHealthAnalysisScreen()),
       ),
       GoRoute(
         path: RouteNames.support,
-        builder: (context, state) => const HelpAndSupportScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const HelpAndSupportScreen()),
       ),
       GoRoute(
         path: RouteNames.membership,
-        builder: (context, state) => const MembershipScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const MembershipScreen()),
       ),
     ],
   );
 });
+
+CustomTransitionPage<void> _fadePage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 150),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+        FadeTransition(opacity: animation, child: child),
+  );
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../provider/notification_provider.dart';
 import '../../domain/repository/notification_repository.dart';
 
@@ -19,7 +20,48 @@ class NotificationScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: _bg,
+      appBar: AppTopBar(
+        showBackButton: false,
+        title: Row(
+          children: [
+            const Text(
+              'Notifications',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
+            if (state.unreadCount > 0) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: _brand,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${state.unreadCount}',
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          if (state.hasUnread)
+            TextButton(
+              onPressed: () => ref.read(notificationsProvider.notifier).markAllRead(),
+              style: TextButton.styleFrom(
+                foregroundColor: _brand,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: const Text('Mark all read', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            ),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: RefreshIndicator(
           color: _brand,
           onRefresh: () => ref.read(notificationsProvider.notifier).refresh(),
@@ -75,12 +117,6 @@ class NotificationScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
       children: [
-        _Header(
-          hasUnread: state.hasUnread,
-          unreadCount: state.unreadCount,
-          onMarkAllRead: () => ref.read(notificationsProvider.notifier).markAllRead(),
-        ),
-        const SizedBox(height: 18),
         if (state.notifications.isEmpty)
           const Center(
             child: Padding(
@@ -109,70 +145,7 @@ class NotificationScreen extends ConsumerWidget {
   }
 }
 
-// ─── Header ───────────────────────────────────────────────────────────────────
 
-class _Header extends StatelessWidget {
-  final bool hasUnread;
-  final int unreadCount;
-  final VoidCallback onMarkAllRead;
-
-  const _Header({
-    required this.hasUnread,
-    required this.unreadCount,
-    required this.onMarkAllRead,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: hasUnread ? onMarkAllRead : null,
-            style: TextButton.styleFrom(
-              foregroundColor: _brand,
-              disabledForegroundColor: _muted,
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text(
-              'Mark all read',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            const Text(
-              'Notifications',
-              style: TextStyle(color: _ink, fontSize: 28, fontWeight: FontWeight.w900, height: 1),
-            ),
-            if (unreadCount > 0) ...[
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: _brand,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '$unreadCount',
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-// ─── Notification Card (unread — elevated) ────────────────────────────────────
 
 class _NotificationCard extends StatelessWidget {
   final NotificationItem item;

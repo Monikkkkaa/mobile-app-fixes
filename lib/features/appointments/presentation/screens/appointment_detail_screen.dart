@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../provider/appointments_provider.dart';
 
 const _brand = Color(0xFF2D1B8E);
@@ -179,60 +180,47 @@ class _AppointmentDetailScreenState extends ConsumerState<AppointmentDetailScree
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8FB),
-      body: SafeArea(
-        child: Column(
+      appBar: AppTopBar(
+        showBackButton: true,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // App bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 20, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                        size: 18, color: Color(0xFF1A1A2E)),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Appointment Details',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1A1A2E),
-                          ),
-                        ),
-                        Text(
-                          widget.doctorName,
-                          style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF9CA3AF)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Refresh
-                  GestureDetector(
-                    onTap: isLoading ? null : () => ref.read(appointmentsProvider.notifier).fetchRequestDetails(widget.requestId),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border:
-                            Border.all(color: const Color(0xFFE5E7EB)),
-                      ),
-                      child: const Icon(Icons.refresh_rounded,
-                          color: _brand, size: 18),
-                    ),
-                  ),
-                ],
+            const Text(
+              'Appointment Details',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1A1A2E),
               ),
             ),
-            const SizedBox(height: 8),
+            if (widget.doctorName.isNotEmpty)
+              Text(
+                widget.doctorName,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+              ),
+          ],
+        ),
+        actions: [
+          GestureDetector(
+            onTap: isLoading ? null : () => ref.read(appointmentsProvider.notifier).fetchRequestDetails(widget.requestId),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: const Icon(Icons.refresh_rounded, color: _brand, size: 18),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
             // Content
             Expanded(
               child: isLoading

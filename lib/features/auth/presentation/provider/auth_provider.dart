@@ -172,7 +172,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (e) {
       String errorMessage = e.toString();
       if (e is DioException) {
-        errorMessage = e.response?.data?['message']?.toString() ?? e.message ?? 'Network error occurred';
+        final data = e.response?.data;
+        if (data is Map<String, dynamic>) {
+          errorMessage = data['error']?['message']?.toString() ??
+                         data['message']?.toString() ?? 
+                         e.message ?? 'Network error occurred';
+        } else {
+          errorMessage = e.message ?? 'Network error occurred';
+        }
       }
       state = state.copyWith(isLoading: false, error: errorMessage);
       return false;
@@ -204,7 +211,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (e) {
       String errorMessage = 'Invalid or expired OTP';
       if (e is DioException) {
-        errorMessage = e.response?.data?['message']?.toString() ?? e.message ?? 'Invalid or expired OTP';
+        final data = e.response?.data;
+        if (data is Map<String, dynamic>) {
+          errorMessage = data['error']?['message']?.toString() ??
+                         data['message']?.toString() ?? 
+                         e.message ?? 'Invalid or expired OTP';
+        } else {
+          errorMessage = e.message ?? 'Invalid or expired OTP';
+        }
       }
       state = state.copyWith(isLoading: false, error: errorMessage);
       return false;

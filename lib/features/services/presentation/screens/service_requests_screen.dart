@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/health_services_api.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../provider/services_provider.dart';
 const _brand = Color(0xFF4B1FBF);
 const _bg = Color(0xFFFAF9FE);
@@ -72,46 +73,25 @@ class _ServiceRequestsScreenState extends ConsumerState<ServiceRequestsScreen> {
 
     return Scaffold(
       backgroundColor: _bg,
+      appBar: AppTopBar(
+        titleText: 'My Services',
+        showBackButton: true,
+        actions: [
+          IconButton(
+            onPressed: _openCatalog,
+            icon: const Icon(Icons.add_circle, color: _brand, size: 28),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: RefreshIndicator(
           color: _brand,
           onRefresh: _loadRequests,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'My Services',
-                      style: TextStyle(
-                        color: _ink,
-                        fontSize: 38,
-                        fontWeight: FontWeight.w900,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: _openCatalog,
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      width: 54,
-                      height: 54,
-                      decoration: const BoxDecoration(
-                        color: _brand,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        color: Colors.white,
-                        size: 30,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
               Row(
                 children: [
                   _TabPill(
@@ -225,7 +205,19 @@ class _ServiceRequestDetailScreenState
 
     return Scaffold(
       backgroundColor: _bg,
+      appBar: AppTopBar(
+        titleText: 'Request Detail',
+        showBackButton: true,
+        actions: [
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.more_horiz, color: Color(0xFF1A1A2E), size: 24),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: Stack(
           children: [
             RefreshIndicator(
@@ -234,17 +226,6 @@ class _ServiceRequestDetailScreenState
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 112),
                 children: [
-                  Row(
-                    children: [
-                      _RoundIconButton(
-                        icon: Icons.chevron_left,
-                        onTap: () => Navigator.maybePop(context),
-                      ),
-                      const Spacer(),
-                      _RoundIconButton(icon: Icons.more_horiz, onTap: () {}),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
                   _StatusBadge(status: request.status),
                   const SizedBox(height: 18),
                   Text(

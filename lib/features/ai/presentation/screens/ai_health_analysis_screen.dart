@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../provider/ai_provider.dart';
 import '../../../../core/services/health_analysis_service.dart';
 import 'ai_history_screen.dart';
@@ -79,15 +80,55 @@ class _AnalysisScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
+      appBar: AppTopBar(
+        showBackButton: true,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text(
+              'AI Health Analysis',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
+            Text(
+              (round?.roundNumber ?? 0) > 0
+                  ? 'Round #${round?.roundNumber} · Rolling Context'
+                  : 'AI-powered health insights',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'History',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AiHistoryScreen()),
+            ),
+            icon: const Icon(Icons.history_rounded, size: 24, color: Color(0xFF1A1A2E)),
+          ),
+          IconButton(
+            tooltip: isRefreshing ? 'Refreshing' : 'Refresh',
+            onPressed: isRefreshing ? null : onRefresh,
+            icon: isRefreshing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: _brand),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 24, color: Color(0xFF1A1A2E)),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            _AppBar(
-              refreshing: isRefreshing,
-              onRefresh: onRefresh,
-              roundNumber: round?.roundNumber ?? 0,
-              isFailed: round?.isFailed ?? false,
-            ),
             const Divider(height: 1, thickness: 1, color: _line),
             Expanded(child: _buildBody(context)),
           ],
@@ -137,116 +178,7 @@ class _AnalysisScaffold extends StatelessWidget {
   }
 }
 
-// ─── App Bar ──────────────────────────────────────────────────────────────────
 
-class _AppBar extends StatelessWidget {
-  final bool refreshing;
-  final VoidCallback onRefresh;
-  final int roundNumber;
-  final bool isFailed;
-
-  const _AppBar({
-    required this.refreshing,
-    required this.onRefresh,
-    required this.roundNumber,
-    required this.isFailed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(4, 10, 16, 10),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-            color: _ink,
-          ),
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF7C3AED), _brand],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'AI Health Analysis',
-                  style: TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w900),
-                ),
-                Text(
-                  roundNumber > 0
-                      ? 'Round #$roundNumber · Rolling Context'
-                      : 'AI-powered health insights',
-                  style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-          ),
-          GestureDetector(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AiHistoryScreen()),
-            ),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0EAFB),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _brand.withValues(alpha: 0.25)),
-              ),
-              child: const Icon(Icons.history_rounded, color: _brand, size: 18),
-            ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: refreshing ? null : onRefresh,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: refreshing ? _line : const Color(0xFFF0EAFB),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _brand.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  refreshing
-                      ? const SizedBox(
-                          width: 13,
-                          height: 13,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: _brand),
-                        )
-                      : const Icon(Icons.refresh_rounded, size: 14, color: _brand),
-                  const SizedBox(width: 5),
-                  Text(
-                    refreshing ? 'Refreshing' : 'Refresh',
-                    style: const TextStyle(color: _brand, fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 // ─── Normal (completed) Body ──────────────────────────────────────────────────
 

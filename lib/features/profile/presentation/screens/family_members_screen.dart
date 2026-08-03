@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/services/health_services_api.dart';
 import '../provider/family_provider.dart';
 
@@ -50,7 +51,42 @@ class _FamilyMembersScreenState extends ConsumerState<FamilyMembersScreen> {
 
     return Scaffold(
       backgroundColor: _background,
+      appBar: AppTopBar(
+        showBackButton: true,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              '${_familyName(_members)} Family',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
+            Text(
+              '${_members.length} ${_members.length == 1 ? 'member' : 'members'} · Beyond Black',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _loadMembers,
+            icon: const Icon(Icons.refresh_rounded, size: 21, color: Color(0xFF1A1A2E)),
+          ),
+          IconButton(
+            tooltip: 'Add a family member',
+            onPressed: _showAddMemberMessage,
+            icon: const Icon(Icons.add_rounded, size: 24, color: Color(0xFF1A1A2E)),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: _loading && _members.isEmpty
             ? const Center(child: CircularProgressIndicator(color: _brand))
             : _error != null
@@ -62,37 +98,6 @@ class _FamilyMembersScreenState extends ConsumerState<FamilyMembersScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                       children: [
-                        Row(
-                          children: [
-                            IconButton(
-                              tooltip: 'Back',
-                              onPressed: () => Navigator.maybePop(context),
-                              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _ink),
-                            ),
-                            const Spacer(),
-                            IconButton(
-                              tooltip: 'Refresh',
-                              onPressed: _loadMembers,
-                              icon: const Icon(Icons.refresh_rounded, size: 21, color: _brand),
-                            ),
-                            IconButton(
-                              tooltip: 'Add a family member',
-                              onPressed: _showAddMemberMessage,
-                              icon: const Icon(Icons.add_rounded, size: 24, color: _brand),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${_familyName(_members)} Family',
-                          style: const TextStyle(color: _ink, fontSize: 21, fontWeight: FontWeight.w900),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_members.length} ${_members.length == 1 ? 'member' : 'members'} · Beyond Black',
-                          style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w500),
-                        ),
-                        const SizedBox(height: 12),
                         const _PrivacyNotice(),
                         const SizedBox(height: 12),
                         if (_members.isEmpty)

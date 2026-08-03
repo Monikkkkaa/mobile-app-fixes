@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 
 class MembershipScreen extends StatelessWidget {
   const MembershipScreen({super.key});
@@ -7,25 +8,13 @@ class MembershipScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8FB),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        title: const Text(
-          'Membership',
-          style: TextStyle(
-            color: Color(0xFF1A1A2E),
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.5,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF1A1A2E)),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+      appBar: const AppTopBar(
+        titleText: 'Membership',
+        showBackButton: true,
       ),
-      body: Center(
+      body: SafeArea(
+        top: false,
+        child: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Column(
@@ -90,6 +79,7 @@ class MembershipScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

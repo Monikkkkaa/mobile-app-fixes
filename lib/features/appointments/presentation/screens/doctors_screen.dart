@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_config.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/routes/route_names.dart';
 import 'package:go_router/go_router.dart';
 import '../../../profile/presentation/provider/user_provider.dart';
@@ -176,7 +177,29 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8FB),
+      appBar: AppTopBar(
+        titleText: 'Doctors',
+        showBackButton: false,
+        actions: [
+          GestureDetector(
+            onTap: () => setState(() => _selectedTab = 2),
+            behavior: HitTestBehavior.opaque,
+            child: const CircleAvatar(
+              radius: 18,
+              backgroundColor: Color(0xFFEDE9FF),
+              child: Icon(
+                Icons.event_note,
+                color: Color(0xFF4B1FBF),
+                size: 18,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          _ProfileIconButton(onTap: _openProfile),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             Expanded(
@@ -186,50 +209,10 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
                       slivers: [
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Expanded(
-                                      child: Text(
-                                        'Find Your\nSpecialist',
-                                        style: TextStyle(
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF1A1A2E),
-                                          height: 1.15,
-                                        ),
-                                      ),
-                                    ),
-                                    GestureDetector(
-                                      onTap: () => setState(() => _selectedTab = 2),
-                                      behavior: HitTestBehavior.opaque,
-                                      child: const CircleAvatar(
-                                        radius: 20,
-                                        backgroundColor: Color(0xFFEDE9FF),
-                                        child: Icon(
-                                          Icons.event_note,
-                                          color: Color(0xFF4B1FBF),
-                                          size: 20,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    _ProfileIconButton(onTap: _openProfile),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Verified experts matched to your healthcare needs.',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF9CA3AF),
-                                  ),
-                                ),
-                                const SizedBox(height: 20),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,

@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/services/auth_service.dart';
 import '../../../../core/services/health_services_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 
 import '../../../../core/routes/route_names.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../health/presentation/screens/care_plan_screen.dart';
 import '../../../../features/ai/presentation/screens/sage_screen.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -87,15 +89,18 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
     return Scaffold(
       backgroundColor: _bg,
+      appBar: const AppTopBar(
+        titleText: 'Menu',
+        showBackButton: false,
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
                 children: [
-                  _MenuHeader(initials: initials),
-                  const SizedBox(height: 16),
                   const _AskSageBanner(),
                   const SizedBox(height: 12),
                   _UpcomingCard(
@@ -1642,13 +1647,13 @@ class _MenuPlaceholderScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: _bg,
-        elevation: 0,
-        foregroundColor: _ink,
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+      appBar: AppTopBar(
+        titleText: title,
+        showBackButton: true,
       ),
-      body: Center(
+      body: SafeArea(
+        top: false,
+        child: Center(
         child: _Panel(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -1675,6 +1680,7 @@ class _MenuPlaceholderScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

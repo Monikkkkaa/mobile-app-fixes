@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../profile/presentation/provider/user_provider.dart';
 import '../provider/care_plan_provider.dart';
 import '../../../../core/utils/error_handler.dart';
@@ -101,48 +102,43 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: _bgGradientStart,
-        elevation: 0,
-        foregroundColor: const Color(0xFF1F2937),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
+      appBar: AppTopBar(
+        showBackButton: true,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text(
+              'Medications',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
+            Text(
+              '${_allMeds.length} active · prescribed by your doctors',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+            ),
+          ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.notifications_none, color: _brandColor, size: 28),
+            icon: const Icon(Icons.notifications_none, color: Color(0xFF1A1A2E), size: 24),
             onPressed: () {},
           ),
           const SizedBox(width: 8),
         ],
       ),
-      body: _loading && _allMeds.isEmpty
-          ? const Center(child: CircularProgressIndicator(color: _brandColor))
-          : _error != null && _allMeds.isEmpty
-              ? _ErrorView(message: _error!, onRetry: _loadData)
-              : ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  children: [
-                    // Header
-                    const Text(
-                      'Medications',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_allMeds.length} active · prescribed by your doctors',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: _mutedTextColor,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
+      body: SafeArea(
+        top: false,
+        child: _loading && _allMeds.isEmpty
+            ? const Center(child: CircularProgressIndicator(color: _brandColor))
+            : _error != null && _allMeds.isEmpty
+                ? _ErrorView(message: _error!, onRetry: _loadData)
+                : ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                    children: [
 
                     // Weekly Adherence Card
                     _AdherenceCard(
@@ -206,6 +202,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                     const SizedBox(height: 40),
                   ],
                 ),
+      ),
     );
   }
 

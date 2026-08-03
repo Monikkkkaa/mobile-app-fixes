@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../provider/appointments_provider.dart';
 import '../../../../core/services/health_services_api.dart';
 import '../../../services/presentation/provider/services_provider.dart';
@@ -339,10 +340,40 @@ class _DoctorAppointmentRequestScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F7FB),
+      appBar: AppTopBar(
+        titleText: 'Step ${_step + 1} of 4',
+        showBackButton: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1A1A2E), size: 20),
+          onPressed: _back,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFFB8B2C3)),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            _RequestHeader(step: _step, onBack: _back, onClose: () => Navigator.of(context).pop()),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Row(
+                children: List.generate(4, (i) => Expanded(
+                  child: Container(
+                    height: 3,
+                    margin: EdgeInsets.only(right: i == 3 ? 0 : 4),
+                    color: i <= _step ? const Color(0xFF5B2EC6) : const Color(0xFFE6E1EF),
+                  ),
+                )),
+              ),
+            ),
             // Doctor banner (shown on all steps when a doctor is attached)
             if (_parsedDoctor != null) _DoctorBanner(doctor: _parsedDoctor!),
             Expanded(child: _getBody()),
@@ -781,51 +812,7 @@ class _ApptType {
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared reusable widgets
 // ─────────────────────────────────────────────────────────────────────────────
-class _RequestHeader extends StatelessWidget {
-  final int step;
-  final VoidCallback onBack;
-  final VoidCallback onClose;
-  const _RequestHeader({required this.step, required this.onBack, required this.onClose});
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 7, 12, 0),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: onBack,
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 17, color: _text),
-              ),
-              Expanded(
-                child: Text(
-                  'Step ${step + 1} of 4',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: _subtle, fontSize: 10, fontWeight: FontWeight.w600),
-                ),
-              ),
-              IconButton(
-                onPressed: onClose,
-                icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFFB8B2C3)),
-              ),
-            ],
-          ),
-          Row(
-            children: List.generate(4, (i) => Expanded(
-              child: Container(
-                height: 3,
-                margin: EdgeInsets.only(right: i == 3 ? 0 : 4),
-                color: i <= step ? _purple : const Color(0xFFE6E1EF),
-              ),
-            )),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _PageBody extends StatelessWidget {
   final String title, subtitle;
