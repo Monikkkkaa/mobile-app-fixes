@@ -119,25 +119,33 @@ class ServiceDetailScreen extends ConsumerWidget {
             children: [
               CustomScrollView(
                 slivers: [
-                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
                   SliverToBoxAdapter(
-                    child: _DetailPanel(
-                      title: displayTitle,
-                      subtitle: displaySubtitle,
-                      tagline: displayTagline,
-                      category: displayCategory,
-                      icon: icon,
-                      color: color,
-                      tint: tint,
-                      priceLabel: displayPrice,
-                      durationLabel: displayDuration,
-                      description: displayDescription,
-                      highlights: displayHighlights,
-                      deliveryModes: displayDeliveryModes,
-                      preparationInstructions: displayPrep,
-                      providers: providers,
-                      locationName: apiService?.locationName ?? '',
-                      media: displayMedia,
+                    child: _HeroHeader(
+                      heroLabel: displayTagline,
+                      imageUrl: displayMedia.isNotEmpty && displayMedia.first.isImage ? displayMedia.first.url : imageUrl,
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Transform.translate(
+                      offset: const Offset(0, -26),
+                      child: _DetailPanel(
+                        title: displayTitle,
+                        subtitle: displaySubtitle,
+                        tagline: '', // Don't show inside panel if it's on the banner
+                        category: displayCategory,
+                        icon: icon,
+                        color: color,
+                        tint: tint,
+                        priceLabel: displayPrice,
+                        durationLabel: displayDuration,
+                        description: displayDescription,
+                        highlights: displayHighlights,
+                        deliveryModes: displayDeliveryModes,
+                        preparationInstructions: displayPrep,
+                        providers: providers,
+                        locationName: apiService?.locationName ?? '',
+                        media: displayMedia,
+                      ),
                     ),
                   ),
                   const SliverToBoxAdapter(child: SizedBox(height: 92)),
@@ -183,6 +191,66 @@ class ServiceDetailScreen extends ConsumerWidget {
     );
   }
 }
+
+class _HeroHeader extends StatelessWidget {
+  final String heroLabel;
+  final String imageUrl;
+
+  const _HeroHeader({required this.heroLabel, required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 210,
+      width: double.infinity,
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (imageUrl.isNotEmpty)
+              Image.network(
+                imageUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    CustomPaint(painter: _PatternPainter()),
+              )
+            else
+              CustomPaint(painter: _PatternPainter()),
+            Container(color: Colors.white.withValues(alpha: 0.14)),
+            SafeArea(
+              child: Center(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  margin: const EdgeInsets.only(top: 18),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    heroLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _brand,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DetailPanel extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -264,10 +332,7 @@ class _DetailPanel extends StatelessWidget {
               height: 1.35,
             ),
           ),
-          if (media.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            _ServiceMediaGallery(media: media),
-          ],
+
           const SizedBox(height: 18),
           Row(
             children: [

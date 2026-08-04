@@ -520,6 +520,34 @@ class _DoctorAppointmentRequestScreenState
             hint: 'Describe symptoms, concerns, or what you would like reviewed.',
             maxLines: 4,
           ),
+
+          const SizedBox(height: 19),
+          const _FieldLabel('Consultation type'),
+          const SizedBox(height: 7),
+          Builder(builder: (_) {
+            final types = <_ApptType>[];
+            if (_avail.inPerson)      types.add(_ApptType('In-person', Icons.location_on_outlined));
+            if (_avail.online)        types.add(_ApptType('Online',    Icons.videocam_outlined));
+            if (_avail.phoneFollowUp) types.add(_ApptType('Phone',     Icons.phone_outlined));
+            if (types.isEmpty)        types.add(_ApptType('In-person', Icons.location_on_outlined));
+            return Row(
+              children: types.asMap().entries.map((entry) {
+                final idx  = entry.key;
+                final type = entry.value;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: idx < types.length - 1 ? 8 : 0),
+                    child: _TypeChoice(
+                      label: type.label,
+                      icon:  type.icon,
+                      selected: _appointmentType == type.label,
+                      onTap: () => setState(() => _appointmentType = type.label),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          }),
         ],
       ),
     );
@@ -530,13 +558,6 @@ class _DoctorAppointmentRequestScreenState
     final d = _parsedDoctor;
     final allTimes = ['Morning', 'Afternoon', 'Evening'];
     final availTimes = allTimes.where((t) => _avail.availableTimes.contains(t)).toList();
-
-    // Appointment type options based on what doctor supports
-    final types = <_ApptType>[];
-    if (_avail.inPerson)      types.add(_ApptType('In-person',    Icons.location_on_outlined));
-    if (_avail.online)        types.add(_ApptType('Online',        Icons.videocam_outlined));
-    if (_avail.phoneFollowUp) types.add(_ApptType('Phone',         Icons.phone_outlined));
-    if (types.isEmpty)        types.add(_ApptType('In-person',    Icons.location_on_outlined));
 
     final hasVisitingDays = d != null && d.affiliations.any(
       (a) => (a['visiting_days'] ?? '').toString().trim().isNotEmpty,
@@ -598,26 +619,7 @@ class _DoctorAppointmentRequestScreenState
             }).toList(),
           ),
 
-          const SizedBox(height: 18),
-          const _FieldLabel('Appointment type'),
-          const SizedBox(height: 7),
-          Row(
-            children: types.asMap().entries.map((entry) {
-              final idx  = entry.key;
-              final type = entry.value;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: idx < types.length - 1 ? 8 : 0),
-                  child: _TypeChoice(
-                    label: type.label,
-                    icon:  type.icon,
-                    selected: _appointmentType == type.label,
-                    onTap: () => setState(() => _appointmentType = type.label),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+
         ],
       ),
     );

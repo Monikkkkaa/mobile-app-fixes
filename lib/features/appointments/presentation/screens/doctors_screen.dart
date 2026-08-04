@@ -25,30 +25,31 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
   int _selectedTab = 1;
 
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   String _searchQuery = '';
   String _sortCriteria = 'Name (A-Z)';
 
   final _categories = const [
     'All',
-    'Dentist',
-    'Gynecologist',
-    'Orthopedist',
-    'Physiotherapist',
-    'Ophthalmologist',
-    'Pediatrician',
-    'Dermatologist',
-    'Infertility Specialist',
-    'Cardiologist',
-    'Urologist',
-    'Psychiatrist',
-    'Dietitian',
-    'Pulmonologist',
-    'Neurologist',
-    'Neurosurgeon',
-    'Gastroenterologist',
-    'Bariatric Surgeon',
-    'Rheumatologist',
-    'Chiropractor',
+    'Dentist (4031)',
+    'Gynecologist (1403)',
+    'Orthopedist (1366)',
+    'Physiotherapist (972)',
+    'Ophthalmologist (897)',
+    'Pediatrician (751)',
+    'Dermatologist (736)',
+    'Infertility Specialist (482)',
+    'Cardiologist (456)',
+    'Urologist (416)',
+    'Psychiatrist (364)',
+    'Dietitian (324)',
+    'Pulmonologist (259)',
+    'Neurologist (247)',
+    'Neurosurgeon (244)',
+    'Gastroenterologist (198)',
+    'Bariatric Surgeon (82)',
+    'Rheumatologist (26)',
+    'Chiropractor (6)',
   ];
 
   @override
@@ -69,6 +70,7 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -148,7 +150,7 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
     doctors = _selectedCategory == 0
         ? doctors.toList()
         : doctors.where((d) {
-            final cat = _categories[_selectedCategory];
+            final cat = _categories[_selectedCategory].split(' (').first;
             return d.specialty.toLowerCase().contains(cat.toLowerCase());
           }).toList();
 
@@ -236,6 +238,7 @@ class _DoctorsScreenState extends ConsumerState<DoctorsScreen> {
                                       Expanded(
                                         child: TextField(
                                           controller: _searchController,
+                                          focusNode: _searchFocusNode,
                                           style: const TextStyle(fontSize: 14),
                                           decoration: const InputDecoration(
                                             hintText: 'Search doctors, specialties...',
@@ -370,6 +373,27 @@ class _DoctorCard extends StatelessWidget {
   final Doctor doctor;
   const _DoctorCard({required this.doctor});
 
+  Widget _buildAvatarFallback() {
+    final cleanName = doctor.name.replaceAll(RegExp(r'^Dr\.\s*'), '').trim();
+    final parts = cleanName.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final initials = parts.length >= 2
+        ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+        : (parts.isNotEmpty ? parts[0][0].toUpperCase() : 'DR');
+
+    return Container(
+      color: const Color(0xFFEDE9FF),
+      alignment: Alignment.center,
+      child: Text(
+        initials,
+        style: const TextStyle(
+          color: _brand,
+          fontWeight: FontWeight.w800,
+          fontSize: 18,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -410,42 +434,92 @@ class _DoctorCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: (doctor.profilePhoto != null &&
-                          doctor.profilePhoto!.isNotEmpty)
+                          doctor.profilePhoto!.isNotEmpty &&
+                          !doctor.profilePhoto!.contains('placeholder'))
                       ? Image.network(
                           doctor.profilePhoto!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Icon(
-                            Icons.person,
-                            color: doctor.avatarIconColor,
-                            size: 32,
-                          ),
+                          errorBuilder: (_, __, ___) => _buildAvatarFallback(),
                         )
-                      : Icon(
-                          Icons.person,
-                          color: doctor.avatarIconColor,
-                          size: 32,
-                        ),
+                      : _buildAvatarFallback(),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        doctor.name,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1A1A2E),
-                        ),
-                      ),
-                      Text(
-                        doctor.specialty,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: _brand,
-                          fontWeight: FontWeight.w500,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  doctor.name,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1A1A2E),
+                                  ),
+                                ),
+                                Text(
+                                  doctor.specialty,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: _brand,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: doctor.available ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: doctor.available ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      doctor.available ? 'Available' : 'Unavailable',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: doctor.available ? const Color(0xFF047857) : const Color(0xFFB91C1C),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (doctor.nextSlot.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    'Next: ${doctor.nextSlot}',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      color: Color(0xFF9CA3AF),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Row(
@@ -467,9 +541,34 @@ class _DoctorCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (doctor.mobile != null && doctor.mobile!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.phone_outlined,
+                                size: 12,
+                                color: Color(0xFF9CA3AF),
+                              ),
+                              const SizedBox(width: 2),
+                              Expanded(
+                                child: Text(
+                                  doctor.mobile!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF9CA3AF),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (doctor.email != null && doctor.email!.isNotEmpty)
                         Padding(
-                          padding: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.only(top: 2),
                           child: Row(
                             children: [
                               const Icon(
@@ -533,9 +632,48 @@ class _DoctorCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                const Spacer(),
+                if (doctor.tags.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: doctor.tags.map((t) {
+                      return Container(
+                        margin: const EdgeInsets.only(right: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: t.isPrimary ? const Color(0xFFF3E8FF) : const Color(0xFFF9FAFB),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: t.isPrimary ? const Color(0xFFE9D7FE) : const Color(0xFFE5E7EB),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              t.icon,
+                              size: 13,
+                              color: t.isPrimary ? _brand : const Color(0xFF6B7280),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              t.label,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: t.isPrimary ? _brand : const Color(0xFF4B5563),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
                 SizedBox(
                   height: 36,
                   child: ElevatedButton(
@@ -544,32 +682,30 @@ class _DoctorCard extends StatelessWidget {
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _brand,
+                      elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(
-                            Icons.calendar_month_outlined,
-                            size: 14,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(
+                          Icons.calendar_month_outlined,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          'Request Appointment',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                             color: Colors.white,
                           ),
-                          SizedBox(width: 6),
-                          Text(
-                            'Request Appointment',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

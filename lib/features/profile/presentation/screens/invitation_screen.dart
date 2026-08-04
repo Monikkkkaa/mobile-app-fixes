@@ -27,7 +27,7 @@ class InvitationScreen extends StatefulWidget {
     super.key,
     this.name = '',
     this.invitedBy = 'Admin',
-    this.familyName = 'Sharma family',
+    this.familyName = '',
     this.expires,
     this.token,
   });
@@ -208,7 +208,9 @@ class _InvitationScreenState extends State<InvitationScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'The ${widget.familyName}\nhealth plan.',
+                    widget.familyName.isNotEmpty
+                        ? 'The ${widget.familyName}\nhealth plan.'
+                        : 'The health plan.',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 34,

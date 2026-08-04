@@ -11,7 +11,8 @@ const _brand = Color(0xFF4B1FBF);
 const _arcColor = Color(0xFF5A2FCC);
 
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({super.key});
+  final bool fromInvite;
+  const SignInScreen({super.key, this.fromInvite = false});
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
@@ -59,10 +60,22 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Logo
+                // Logo & Back button
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-                  child: _Logo(),
+                  child: Row(
+                    children: [
+                      if (widget.fromInvite)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 16),
+                          child: GestureDetector(
+                            onTap: () => Navigator.pop(context),
+                            child: const Icon(Icons.chevron_left, color: Colors.white, size: 28),
+                          ),
+                        ),
+                      _Logo(),
+                    ],
+                  ),
                 ),
                 const Spacer(),
                 // Headline section
@@ -248,7 +261,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const EmailScreen(),
+                              builder: (_) => EmailScreen(fromInvite: widget.fromInvite),
                             ),
                           ),
                           child: Padding(

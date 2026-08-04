@@ -27,4 +27,5 @@ class RouteNames {
   static const String aiHealthAnalysis = '/ai-health-analysis';
   static const String support = '/support';
   static const String membership = '/membership';
+  static const String chat = '/chat';
 }

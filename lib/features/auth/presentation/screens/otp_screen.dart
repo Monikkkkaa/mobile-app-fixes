@@ -36,7 +36,27 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     _startTimer();
     _otpController.addListener(() {
       setState(() {});
+      if (_otpController.text.length == 6) {
+        _verifyOtp();
+      }
     });
+  }
+
+  Future<void> _verifyOtp() async {
+    final isLoading = ref.read(authProvider).isLoading;
+    if (_otpController.text.length != 6 || isLoading) return;
+
+    final success = await ref.read(authProvider.notifier).verifyOtp(_otpController.text);
+    if (!mounted) return;
+    
+    if (success) {
+      if (widget.fromInvite) {
+        context.go(RouteNames.verified);
+      } else {
+        // Temporary route until dashboard is moved to GoRouter
+        context.go(RouteNames.dashboard);
+      }
+    }
   }
 
   void _startTimer() {
@@ -187,6 +207,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             keyboardType: TextInputType.number,
                             maxLength: 6,
                             autofocus: true,
+                            autofillHints: const [AutofillHints.oneTimeCode],
                             decoration: const InputDecoration(
                               counterText: '',
                               border: InputBorder.none,
@@ -283,20 +304,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     height: 56,
                     child: ElevatedButton(
                       onPressed: _otpController.text.length == 6 && !isLoading
-                          ? () async {
-                              final success = await ref
-                                  .read(authProvider.notifier)
-                                  .verifyOtp(_otpController.text);
-                              if (!mounted) return;
-                              if (success) {
-                                if (widget.fromInvite) {
-                                  context.go(RouteNames.verified);
-                                } else {
-                                  // Temporary route until dashboard is moved to GoRouter
-                                  context.go(RouteNames.dashboard);
-                                }
-                              }
-                            }
+                          ? _verifyOtp
                           : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _brand,

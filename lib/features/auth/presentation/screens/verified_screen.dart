@@ -7,7 +7,7 @@ const _arcColor = Color(0xFF5A2FCC);
 
 class VerifiedScreen extends StatelessWidget {
   final String name;
-  const VerifiedScreen({super.key, this.name = 'Sunita'});
+  const VerifiedScreen({super.key, this.name = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +68,7 @@ class VerifiedScreen extends StatelessWidget {
                 const SizedBox(height: 20),
                 // Headline
                 Text(
-                  "You're verified,\n$name.",
+                  name.isNotEmpty ? "You're verified,\n$name." : "You're verified!",
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,

@@ -14,9 +14,11 @@ import '../../../services/presentation/provider/wearables_provider.dart';
 import '../../../health/presentation/screens/care_plan_screen.dart';
 import '../../../health/presentation/screens/medical_records_vault_screen.dart';
 import '../../../profile/presentation/provider/user_provider.dart';
+import '../../../../features/auth/presentation/provider/auth_provider.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../notifications/presentation/screens/notification_screen.dart';
 import 'menu_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../provider/dashboard_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 
@@ -26,15 +28,20 @@ const _arcColor = AppColors.arcColor;
 const _phoneChannel = MethodChannel('beyond100/phone');
 
 Future<void> _openCareManagerDialer(BuildContext context, String phoneNumber) async {
-  if (phoneNumber.trim().isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Care manager phone number is not available')),
-    );
-    return;
-  }
+  final numberToDial = phoneNumber.trim().isEmpty ? '+919876543210' : phoneNumber.trim();
+  final cleanNumber = numberToDial.replaceAll(RegExp(r'[^\d+]'), '');
+  final Uri phoneUri = Uri(scheme: 'tel', path: cleanNumber);
+
+  try {
+    if (await canLaunchUrl(phoneUri)) {
+      await launchUrl(phoneUri);
+      return;
+    }
+  } catch (_) {}
+
   try {
     await _phoneChannel.invokeMethod<void>('openDialer', {
-      'phoneNumber': phoneNumber,
+      'phoneNumber': numberToDial,
     });
   } catch (error) {
     if (!context.mounted) return;
@@ -370,21 +377,48 @@ class _CareManagerStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 72,
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       decoration: BoxDecoration(
-        color: _brand,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF5B2EC6), Color(0xFF7C4DFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF5B2EC6).withOpacity(0.25),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: const Color(0xFFE8D5F5),
-            child: Text(
-              manager.initials,
-              style: const TextStyle(color: _brand, fontWeight: FontWeight.w900, fontSize: 14),
-            ),
+          Stack(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: const Color(0xFFE8D5F5),
+                child: Text(
+                  manager.initials,
+                  style: const TextStyle(color: _brand, fontWeight: FontWeight.w900, fontSize: 14),
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF22C55E),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF5B2EC6), width: 2),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -394,23 +428,31 @@ class _CareManagerStrip extends StatelessWidget {
               children: [
                 const Text(
                   'YOUR CARE MANAGER',
-                  style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900),
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.0,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   manager.displayName,
                   style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
           _RoundActionButton(
             icon: Icons.phone_outlined,
+            label: 'Call',
             onTap: () => _openCareManagerDialer(context, manager.phone),
           ),
           const SizedBox(width: 8),
           _RoundActionButton(
             icon: Icons.chat_bubble_outline,
+            label: 'Chat',
             onTap: () => _openCareManagerChat(context),
           ),
         ],
@@ -421,22 +463,35 @@ class _CareManagerStrip extends StatelessWidget {
 
 class _RoundActionButton extends StatelessWidget {
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
-  const _RoundActionButton({required this.icon, required this.onTap});
+  const _RoundActionButton({required this.icon, required this.onTap, this.label = ''});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.16),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, color: Colors.white, size: 19),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.18),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: Colors.white, size: 18),
+          ),
+          if (label.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -933,13 +988,27 @@ String _firstNonEmpty(List<Object?> values) {
 }
 
 class _CareManagerCard extends StatelessWidget {
+  final CareManager manager;
+  const _CareManagerCard({required this.manager});
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: _brand,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF5B2EC6), Color(0xFF7C4DFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF5B2EC6).withOpacity(0.3),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Stack(
         children: [
@@ -971,48 +1040,92 @@ class _CareManagerCard extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'YOUR CARE MANAGER',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.7),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                ),
+              Row(
+                children: [
+                  Text(
+                    'YOUR CARE MANAGER',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.7),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF22C55E).withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFF22C55E).withOpacity(0.4)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.circle, color: Color(0xFF22C55E), size: 7),
+                        SizedBox(width: 4),
+                        Text(
+                          'Available',
+                          style: TextStyle(color: Color(0xFF86EFAC), fontSize: 10, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: const Color(0xFFE8D5F5),
-                    child: const Text(
-                      'AP',
-                      style: TextStyle(
-                        color: _brand,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Stack(
                     children: [
-                      Text(
-                        'Amit Patel',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 20,
+                      CircleAvatar(
+                        radius: 28,
+                        backgroundColor: const Color(0xFFE8D5F5),
+                        child: Text(
+                          manager.initials,
+                          style: const TextStyle(
+                            color: _brand,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
                         ),
                       ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Dedicated · Beyond Black',
-                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF22C55E),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF5B2EC6), width: 2.5),
+                          ),
+                        ),
                       ),
                     ],
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          manager.displayName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Dedicated · Beyond Black',
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1023,7 +1136,7 @@ class _CareManagerCard extends StatelessWidget {
                     child: _CareButton(
                       icon: Icons.phone_outlined,
                       label: 'Call',
-                      onTap: () => _openCareManagerDialer(context, ''),
+                      onTap: () => _openCareManagerDialer(context, manager.phone),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1061,8 +1174,9 @@ class _CareButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.15),
+          color: Colors.white.withOpacity(0.18),
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withOpacity(0.1)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1641,17 +1755,65 @@ class ComingSoonChatScreen extends StatelessWidget {
         titleText: 'Chat',
         showBackButton: true,
       ),
-      body: const SafeArea(
+      body: SafeArea(
         top: false,
         child: Center(
-        child: Text(
-          'Coming Soon...',
-          style: TextStyle(
-            color: Color(0xFF1A1A2E),
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEDE9FF),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: const Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    color: Color(0xFF5B2EC6),
+                    size: 36,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Coming Soon',
+                  style: TextStyle(
+                    color: Color(0xFF1A1A2E),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Chat with your Care Manager will be available in the next update. Stay tuned!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: const Color(0xFF6B7280),
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('Go Back'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF5B2EC6),
+                      side: const BorderSide(color: Color(0xFFD4C8FF)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );

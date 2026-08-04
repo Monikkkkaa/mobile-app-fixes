@@ -5,7 +5,7 @@ import '../provider/auth_provider.dart';
 import 'otp_screen.dart';
 import 'sign_in_screen.dart';
 
-const _brand = Color(0xFF2D1B8E);
+const _brand = Color(0xFF4B1FBF);
 
 class EmailScreen extends ConsumerStatefulWidget {
   final bool fromInvite;
@@ -224,7 +224,7 @@ class _EmailScreenState extends ConsumerState<EmailScreen> {
                 child: GestureDetector(
                   onTap: () => Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(builder: (_) => const SignInScreen()),
+                    MaterialPageRoute(builder: (_) => SignInScreen(fromInvite: widget.fromInvite)),
                   ),
                   child: RichText(
                     text: const TextSpan(

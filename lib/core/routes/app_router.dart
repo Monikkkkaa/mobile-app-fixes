@@ -86,7 +86,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RouteNames.login,
-        builder: (context, state) => const SignInScreen(),
+        builder: (context, state) {
+          final fromInvite = state.extra as bool? ?? false;
+          return SignInScreen(fromInvite: fromInvite);
+        },
       ),
       GoRoute(
         path: RouteNames.welcome,
@@ -210,6 +213,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.membership,
         pageBuilder: (context, state) => _fadePage(state, const MembershipScreen()),
+      ),
+      GoRoute(
+        path: RouteNames.chat,
+        pageBuilder: (context, state) => _fadePage(state, const ComingSoonChatScreen()),
       ),
     ],
   );
